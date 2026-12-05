@@ -1,0 +1,24 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+
+# Python caches & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Runtime state, logs, packages & local archive
+data/
+logs/
+_archive/
+*.log
+*.zip
+*.png
+*.jpg
+*.jpeg
+*.html
+bump_state.json

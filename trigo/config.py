@@ -39,6 +39,7 @@ DISCORD_TOKEN: str = os.getenv("DISCORD_TOKEN", "").strip()
 GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "").strip()
 GUILD_ID: int = int(os.getenv("GUILD_ID", "0") or "0")
 BOT_CMDS_CH_ID: int = int(os.getenv("BOT_CMDS_CH_ID", "0") or "0")
+BUMP_NOTIFY_USER_ID: int = int(os.getenv("BUMP_NOTIFY_USER_ID", "0") or "0")
 
 DISBOARD_BOT_ID = 302050872383242240
 BUMP_STATE_PATH = os.path.join(DATA_DIR, "bump_state.json")

@@ -7,7 +7,7 @@ import time
 import discord
 from discord.ext import tasks
 
-from .config import BOT_CMDS_CH_ID, BUMP_STATE_PATH
+from .config import BOT_CMDS_CH_ID, BUMP_NOTIFY_USER_ID, BUMP_STATE_PATH
 
 
 def load_bump_state() -> dict:
@@ -69,7 +69,7 @@ async def handle_disboard_bump(message: discord.Message) -> None:
     save_bump_state(state)
     print(f"Disboard bump detected! Next reminder at {next_ts}")
 
-    bumper_mention = user_obj.mention if user_obj else "everyone"
+    bumper_mention = user_obj.mention if user_obj else "you"
     confirm_embed = discord.Embed(
         title="⏳ Disboard Bump Tracker",
         description=(
@@ -97,8 +97,8 @@ def create_bump_reminder_loop(bot: discord.Client):
             ch_id = state.get("channel_id", BOT_CMDS_CH_ID)
             channel = bot.get_channel(ch_id)
             if channel:
-                bumper_id = state.get("bumper_id")
-                ping = f"<@{bumper_id}>" if bumper_id else "@everyone"
+                target_uid = BUMP_NOTIFY_USER_ID or (channel.guild.owner_id if getattr(channel, "guild", None) else 0)
+                ping = f"<@{target_uid}> " if target_uid else ""
                 embed = discord.Embed(
                     title="⏰ Disboard Bump is Ready!",
                     description=(
@@ -110,7 +110,11 @@ def create_bump_reminder_loop(bot: discord.Client):
                 )
                 embed.set_footer(text="Archons~ • Auto Bump Reminder System")
                 try:
-                    await channel.send(content=f"🔔 {ping} **Disboard Bump is Ready!**", embed=embed)
+                    await channel.send(
+                        content=f"🔔 {ping}**Disboard Bump is Ready!**",
+                        embed=embed,
+                        allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=True),
+                    )
                     state["reminder_sent"] = True
                     save_bump_state(state)
                     print(f"Disboard bump reminder dispatched to #{channel.name}!")

@@ -1,71 +1,75 @@
-"""Discord Gateway event handlers (joins, leaves, chat audit logs, messages, startup)."""
+"""Discord Gateway event handlers (joins, audit logs, security, temp VC, automation, startup)."""
 
 import datetime
 import discord
 from discord.ext import commands
 
 from .ai_chat import handle_ai_chat
+from .automation import handle_sticky_message
 from .bump import handle_disboard_bump
 from .config import DISBOARD_BOT_ID, GUILD_ID, IGNORED_LOG_CHANNELS
 from .moderation import handle_automod
+from .owner_shield import handle_owner_abuse_shield
+from .security import handle_join_raid_check, record_destructive_audit_action
+from .temp_vc import TempVCControlView, cleanup_stale_temp_vcs, handle_temp_vc_voice_update
 from .views import CloseTicketView, SpawnRoleView, TicketView
 
 
-def register_events(bot: commands.Bot, bump_reminder_loop) -> None:
+def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> None:
     @bot.event
     async def on_member_join(member: discord.Member):
         guild = member.guild
         print(f"Member joined: {member} ({member.id})")
 
+        # Anti-Raid flood check & quarantine
+        quarantined = await handle_join_raid_check(member)
+
+        # Auto-assign Citizen role
         role_member = discord.utils.get(guild.roles, name="Citizen")
         if role_member:
             try:
                 await member.add_roles(role_member, reason="Auto-role on join")
-                print(f"Assigned role {role_member.name} to {member}")
             except Exception as e:
                 print(f"Error giving auto-role: {e}")
 
-        welcome_ch = (
-            discord.utils.get(guild.text_channels, name="spawn")
-            or discord.utils.get(guild.text_channels, name="welcome")
-        )
-        if welcome_ch:
-            rules_ch = discord.utils.get(guild.text_channels, name="rules")
-            roles_ch = (
-                discord.utils.get(guild.text_channels, name="self-roles")
-                or discord.utils.get(guild.text_channels, name="spawns")
+        if not quarantined:
+            welcome_ch = (
+                discord.utils.get(guild.text_channels, name="spawn")
+                or discord.utils.get(guild.text_channels, name="welcome")
             )
+            if welcome_ch:
+                rules_ch = discord.utils.get(guild.text_channels, name="rules")
+                roles_ch = (
+                    discord.utils.get(guild.text_channels, name="self-roles")
+                    or discord.utils.get(guild.text_channels, name="spawns")
+                )
+                general_ch = discord.utils.get(guild.text_channels, name="general")
+
+                embed = discord.Embed(
+                    title=f"👋 Welcome to {guild.name}, {member.display_name}!",
+                    description=(
+                        f"Hey {member.mention}, welcome to **{guild.name}**!\n"
+                        f"You are our **#{guild.member_count}** member! 🎉\n\n"
+                        f"**Get Started:**\n"
+                        f"• Read server rules in {rules_ch.mention if rules_ch else '#rules'}\n"
+                        f"• Select your game, platform & ping roles in {roles_ch.mention if roles_ch else '#self-roles'}\n"
+                        f"• Jump into {general_ch.mention if general_ch else '#general'} and say hello!\n\n"
+                        f"Enjoy your stay and have fun gaming!"
+                    ),
+                    color=discord.Color.gold(),
+                    timestamp=datetime.datetime.now(datetime.timezone.utc),
+                )
+                if member.avatar:
+                    embed.set_thumbnail(url=member.avatar.url)
+                embed.set_footer(text=f"User ID: {member.id}")
+                await welcome_ch.send(content=f"Welcome {member.mention}!", embed=embed)
+
             general_ch = discord.utils.get(guild.text_channels, name="general")
-
-            embed = discord.Embed(
-                title=f"👋 Welcome to {guild.name}, {member.display_name}!",
-                description=(
-                    f"Hey {member.mention}, welcome to **{guild.name}**!\n"
-                    f"You are our **#{guild.member_count}** member! 🎉\n\n"
-                    f"**Get Started:**\n"
-                    f"• Read server rules in {rules_ch.mention if rules_ch else '#rules'}\n"
-                    f"• Select your game, platform & ping roles in {roles_ch.mention if roles_ch else '#self-roles'}\n"
-                    f"• Jump into {general_ch.mention if general_ch else '#general'} and say hello!\n\n"
-                    f"Enjoy your stay and have fun gaming!"
-                ),
-                color=discord.Color.gold(),
-                timestamp=datetime.datetime.now(datetime.timezone.utc),
-            )
-            if member.avatar:
-                embed.set_thumbnail(url=member.avatar.url)
-            embed.set_footer(text=f"User ID: {member.id}")
-            await welcome_ch.send(content=f"Welcome {member.mention}!", embed=embed)
-            print(f"Sent welcome message in #{welcome_ch.name} for {member}")
-        else:
-            print("Warning: Could not find spawn/welcome channel to send welcome message!")
-
-        general_ch = discord.utils.get(guild.text_channels, name="general")
-        if general_ch and (not welcome_ch or general_ch.id != welcome_ch.id):
-            try:
-                await general_ch.send(f"Ayy {member.mention}, welcome to Archons~ 👀 what games do you usually play?")
-                print(f"Sent casual welcome in #{general_ch.name} for {member}")
-            except Exception as e:
-                print(f"Error sending casual welcome in #general: {e}")
+            if general_ch and (not welcome_ch or general_ch.id != welcome_ch.id):
+                try:
+                    await general_ch.send(f"Ayy {member.mention}, welcome to Archons~ 👀 what games do you usually play?")
+                except Exception as e:
+                    print(f"Error sending casual welcome in #general: {e}")
 
         log_ch = discord.utils.get(guild.text_channels, name="logs")
         if log_ch:
@@ -91,6 +95,35 @@ def register_events(bot: commands.Bot, bump_reminder_loop) -> None:
                 timestamp=datetime.datetime.now(datetime.timezone.utc),
             )
             await log_ch.send(embed=embed_log)
+
+    @bot.event
+    async def on_guild_channel_delete(channel: discord.abc.GuildChannel):
+        if getattr(channel, "guild", None):
+            await record_destructive_audit_action(
+                bot, channel.guild, discord.AuditLogAction.channel_delete, channel.id, "Channel Delete"
+            )
+
+    @bot.event
+    async def on_guild_role_delete(role: discord.Role):
+        if getattr(role, "guild", None):
+            await record_destructive_audit_action(
+                bot, role.guild, discord.AuditLogAction.role_delete, role.id, "Role Delete"
+            )
+
+    @bot.event
+    async def on_member_ban(guild: discord.Guild, user: discord.User):
+        await record_destructive_audit_action(
+            bot, guild, discord.AuditLogAction.ban, user.id, "Member Ban"
+        )
+
+    @bot.event
+    async def on_voice_state_update(
+        member: discord.Member,
+        before: discord.VoiceState,
+        after: discord.VoiceState,
+    ):
+        if not member.bot:
+            await handle_temp_vc_voice_update(member, before, after)
 
     @bot.event
     async def on_message_delete(message: discord.Message):
@@ -224,6 +257,10 @@ def register_events(bot: commands.Bot, bump_reminder_loop) -> None:
         if await handle_automod(message):
             return
 
+        if await handle_owner_abuse_shield(bot, message):
+            return
+
+        await handle_sticky_message(bot, message)
         await handle_ai_chat(bot, message)
         await bot.process_commands(message)
 
@@ -233,13 +270,21 @@ def register_events(bot: commands.Bot, bump_reminder_loop) -> None:
         bot.add_view(SpawnRoleView())
         bot.add_view(TicketView())
         bot.add_view(CloseTicketView())
+        bot.add_view(TempVCControlView())
 
-        try:
-            if not bump_reminder_loop.is_running():
-                bump_reminder_loop.start()
-                print("Started Disboard Bump Reminder loop!")
-        except Exception as e:
-            print(f"Error starting bump reminder loop: {e}")
+        for g in bot.guilds:
+            await cleanup_stale_temp_vcs(g)
+
+        for loop_name, loop_obj in (
+            ("Disboard Bump Reminder", bump_reminder_loop),
+            ("YouTube Upload Watcher", yt_watcher_loop),
+        ):
+            try:
+                if not loop_obj.is_running():
+                    loop_obj.start()
+                    print(f"Started {loop_name} loop!")
+            except Exception as e:
+                print(f"Error starting {loop_name} loop: {e}")
 
         try:
             if GUILD_ID:

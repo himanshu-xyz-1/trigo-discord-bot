@@ -40,9 +40,13 @@ GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "").strip()
 GUILD_ID: int = int(os.getenv("GUILD_ID", "0") or "0")
 BOT_CMDS_CH_ID: int = int(os.getenv("BOT_CMDS_CH_ID", "0") or "0")
 BUMP_NOTIFY_USER_ID: int = int(os.getenv("BUMP_NOTIFY_USER_ID", "0") or "0")
+YT_CHANNEL_ID: str = os.getenv("YT_CHANNEL_ID", "").strip()
 
 DISBOARD_BOT_ID = 302050872383242240
 BUMP_STATE_PATH = os.path.join(DATA_DIR, "bump_state.json")
+YT_STATE_PATH = os.path.join(DATA_DIR, "yt_state.json")
+STICKY_STATE_PATH = os.path.join(DATA_DIR, "sticky_messages.json")
+TEMP_VC_STATE_PATH = os.path.join(DATA_DIR, "temp_vcs.json")
 
 STAFF_ROLE_NAMES = ("Sovereign", "Vanguard", "Sentinel")
 IGNORED_LOG_CHANNELS = {"logs", "chat-logs"}

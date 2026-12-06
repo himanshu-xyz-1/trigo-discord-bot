@@ -3,11 +3,14 @@
 import discord
 from discord.ext import commands
 
+from trigo.automation import create_yt_watcher_loop, register_automation_commands
 from trigo.bump import create_bump_reminder_loop
 from trigo.commands import register_utility_commands
 from trigo.config import DISCORD_TOKEN
 from trigo.events import register_events
 from trigo.moderation import register_mod_commands
+from trigo.security import register_security_commands
+from trigo.temp_vc import register_temp_vc_commands
 
 
 def create_bot() -> commands.Bot:
@@ -17,10 +20,14 @@ def create_bot() -> commands.Bot:
 
     bot = commands.Bot(command_prefix="!", intents=intents)
     bump_loop = create_bump_reminder_loop(bot)
+    yt_loop = create_yt_watcher_loop(bot)
 
     register_mod_commands(bot)
+    register_security_commands(bot)
+    register_automation_commands(bot)
+    register_temp_vc_commands(bot)
     register_utility_commands(bot)
-    register_events(bot, bump_loop)
+    register_events(bot, bump_loop, yt_loop)
     return bot
 
 

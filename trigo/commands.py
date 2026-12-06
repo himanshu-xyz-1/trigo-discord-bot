@@ -1,13 +1,17 @@
-"""Utility and publishing slash commands (/nextbump, /upload, /help)."""
+"""Utility and publishing slash commands (/nextbump, /upload, /status, /help)."""
 
 import time
 import discord
 from discord import app_commands
 from discord.ext import commands
 
+from .automation import _load_json
 from .bump import load_bump_state
-from .config import BOT_CMDS_CH_ID, is_staff_member
+from .config import BOT_CMDS_CH_ID, GROQ_API_KEY, GROQ_MODELS, YT_CHANNEL_ID, YT_STATE_PATH, is_staff_member
+from .security import is_raid_mode_active
 from .views import UploadEmbedModal, send_upload_post
+
+BOT_START_TIME = time.time()
 
 
 def register_utility_commands(bot: commands.Bot) -> None:
@@ -31,7 +35,7 @@ def register_utility_commands(bot: commands.Bot) -> None:
                     "The server is currently on bump cooldown.\n\n"
                     f"• **Next bump ready:** <t:{next_ts}:R> (in ~{diff_mins} minutes)\n"
                     f"• **Exact Time:** <t:{next_ts}:t>\n\n"
-                    f"I will automatically ping in <#{state.get('channel_id', BOT_CMDS_CH_ID)}> when it's ready!"
+                    f"I will automatically ping when it's ready in <#{state.get('channel_id', BOT_CMDS_CH_ID)}>!"
                 ),
                 color=discord.Color.gold(),
             )
@@ -84,25 +88,51 @@ def register_utility_commands(bot: commands.Bot) -> None:
             button_text=button_text,
         )
 
+    @bot.tree.command(name="status", description="Check Trigo bot health, latency, uptime, and active modules")
+    async def slash_status(interaction: discord.Interaction):
+        uptime_secs = int(time.time() - BOT_START_TIME)
+        hrs, rem = divmod(uptime_secs, 3600)
+        mins, secs = divmod(rem, 60)
+        latency_ms = round(bot.latency * 1000)
+
+        yt_state = _load_json(YT_STATE_PATH, {"channel_id": YT_CHANNEL_ID})
+        yt_ok = bool((yt_state.get("channel_id") or "").strip())
+        raid_active = is_raid_mode_active(interaction.guild.id) if interaction.guild else False
+
+        embed = discord.Embed(
+            title="🟢 Trigo Core — System Status",
+            description=(
+                f"• **Gateway Ping:** `{latency_ms} ms`\n"
+                f"• **Uptime:** `{hrs}h {mins}m {secs}s`\n"
+                f"• **Groq AI Chat:** `{'Online (' + str(len(GROQ_MODELS)) + ' models)' if GROQ_API_KEY else 'Disabled'}`\n"
+                f"• **Anti-Nuke & Owner Shield:** `Active`\n"
+                f"• **Anti-Raid Mode:** `{'🚨 ACTIVE' if raid_active else 'Standby (Auto)'}`\n"
+                f"• **YouTube Alerts:** `{'Active' if yt_ok else 'Not Set (/setyoutube)'}`"
+            ),
+            color=discord.Color.from_rgb(180, 20, 30),
+        )
+        embed.set_footer(text="Archons~ • Trigo Core Diagnostics")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
     @bot.tree.command(name="help", description="Show all Trigo bot features and commands")
     async def slash_help(interaction: discord.Interaction):
         embed = discord.Embed(
             title="Trigo Core Features & Commands",
             description=(
-                "Trigo is the dedicated server management, tickets, AI chat, and security system for **Archons~**.\n\n"
-                "**Staff Moderation & Publishing:**\n"
-                "• `/upload` — Post custom embed with pasted text, file, and/or link button\n"
-                "• `/clear [amount]` — Bulk delete messages\n"
-                "• `/kick @user [reason]` — Kick a member\n"
-                "• `/ban @user [reason]` — Ban a member\n"
-                "• `/timeout @user [minutes] [reason]` — Timeout/mute a member\n"
-                "• `/warn @user [reason]` — Warn a member via DM & log\n\n"
-                "**Community & Utilities:**\n"
-                "• `/nextbump` — Check remaining Disboard bump cooldown & exact time\n"
-                "• **AI Chat:** Tag `@Trigo` or reply in `#general` / `#archons-chat`\n"
-                "• **Role Picker:** Interactive buttons in `#self-roles`\n"
-                "• **Tickets:** One-click ticket creation in `#open-ticket`\n"
-                "• **Audit Logs:** Server & chat audit logs in `#logs` & `#chat-logs`"
+                "Trigo is the all-in-one security, automation, AI, and management suite for **Archons~**.\n\n"
+                "**Security & Moderation (Staff):**\n"
+                "• `/lock`, `/unlock`, `/slowmode`, `/raidmode` — Channel lockdown & raid controls\n"
+                "• `/clear`, `/kick`, `/ban`, `/timeout`, `/warn` — Moderation + `#logs` audit\n"
+                "• **Anti-Nuke & Owner Shield:** Auto-strips rogue staff & filters owner-targeted abuse\n\n"
+                "**Publishing, Tickets & Automation (Staff):**\n"
+                "• `/upload` — Post embed + file + custom link button\n"
+                "• `/setyoutube` — Auto `#yt-uploads` alerts with `@YT-Ping`\n"
+                "• `/sticky set|off|list` — Auto-moving bottom sticky messages\n"
+                "• `/setup-tempvc` — Join-to-Create Temp VC hub in `/06-voice`\n"
+                "• **Tickets:** `Claim Ticket` + automatic `.html` transcript saved on close\n\n"
+                "**Community & AI:**\n"
+                "• `/status`, `/nextbump` — Live diagnostics & Disboard bump timer\n"
+                "• **AI Chat:** Tag `@Trigo` or reply in `#general` / `#archons-chat`"
             ),
             color=discord.Color.from_rgb(180, 20, 30),
         )

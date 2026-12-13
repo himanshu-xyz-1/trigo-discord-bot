@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Revo — Owner Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- Login Gate -->
+  <div id="login-view" class="login-shell hidden">
+    <div class="login-card">
+      <div class="banner-strip"></div>
+      <div class="login-body">
+        <div class="avatar-wrap login-avatar">
+          <img id="login-avatar" src="" alt="Revo" />
+          <span class="status-dot"></span>
+        </div>
+        <h1 id="login-bot-name">Revo</h1>
+        <p class="muted">Owner Control Panel · Restricted Access</p>
+
+        <form id="login-form" class="stack">
+          <label class="field-label" for="login-password">Dashboard Password</label>
+          <input id="login-password" type="password" placeholder="Run /dashboard in Discord to view key" autocomplete="current-password" required />
+          <button type="submit" class="btn btn-primary full-width">Unlock Dashboard</button>
+        </form>
+
+        <a id="oauth-btn" href="/auth/discord" class="btn btn-secondary full-width hidden">Login with Discord</a>
+        <p id="login-error" class="error-text"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div id="app-view" class="app-shell hidden">
+    <header class="top-profile-header">
+      <div class="banner-strip"></div>
+      <div class="header-bar">
+        <div class="header-identity">
+          <div class="avatar-wrap header-avatar">
+            <img id="bot-avatar" src="" alt="Revo" />
+            <span id="bot-presence-dot" class="status-dot"></span>
+          </div>
+          <div>
+            <div class="title-line">
+              <h1 id="bot-display-name">Revo</h1>
+              <span class="badge mono" id="bot-ping">-- ms</span>
+              <span class="badge mono" id="bot-guild-count">0 servers</span>
+            </div>
+            <p class="muted mono" id="bot-presence-preview">watching · /help</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <select id="guild-select" class="select-compact" aria-label="Select Discord Server"></select>
+          <button id="btn-sync-cmds" class="btn btn-secondary btn-sm">Sync Commands</button>
+          <button id="btn-refresh" class="btn btn-secondary btn-sm">Refresh</button>
+          <button id="btn-logout" class="btn btn-danger-outline btn-sm">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <nav class="nav-list">
+          <button class="nav-item active" data-tab="overview">Overview &amp; Health</button>
+          <button class="nav-item" data-tab="identity">Bot Identity</button>
+          <button class="nav-item" data-tab="security">Security &amp; Shields</button>
+          <button class="nav-item" data-tab="setup">Channels &amp; Roles</button>
+          <button class="nav-item" data-tab="whitelist">Spam Whitelist</button>
+          <button class="nav-item" data-tab="automation">Automation &amp; VC</button>
+          <button class="nav-item" data-tab="ai">AI Chat</button>
+          <button class="nav-item" data-tab="publish">Publish &amp; Logs</button>
+        </nav>
+      </aside>
+
+      <main class="content">
+        <!-- TAB: Overview & Health -->
+        <section id="tab-overview" class="tab-panel active">
+          <div class="section-head">
+            <div>
+              <h2>Overview &amp; Diagnostics</h2>
+              <p class="muted">Live system status and self-diagnostic health check for the selected server.</p>
+            </div>
+            <button id="btn-run-health" class="btn btn-primary">Run /health check</button>
+          </div>
+
+          <div class="card">
+            <div class="kv-grid" id="overview-grid"></div>
+          </div>
+
+          <div id="health-result" class="card hidden">
+            <h3 id="health-title">Self-Diagnostic</h3>
+            <p id="health-desc" class="muted"></p>
+            <div id="health-fields" class="stack-sm"></div>
+          </div>
+        </section>
+
+        <!-- TAB: Bot Identity -->
+        <section id="tab-identity" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h2>Bot Identity &amp; Presence</h2>
+              <p class="muted">Change bot name, avatar, server nickname, online status, and activity.</p>
+            </div>
+            <button id="btn-save-identity" class="btn btn-primary">Save Identity</button>
+          </div>
+
+          <div class="card">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Global Bot Username</div>
+                <div class="setting-desc">Discord limits global username edits (~2/hour). Server nickname below has no rate limit.</div>
+              </div>
+              <input id="id-username" type="text" maxlength="32" placeholder="Revo" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Server Nickname</div>
+                <div class="setting-desc">Display name inside the selected server (leave empty to use global username).</div>
+              </div>
+              <input id="id-nickname" type="text" maxlength="32" placeholder="Server nickname" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Avatar Image URL</div>
+                <div class="setting-desc">Direct HTTPS image link (leave empty to keep current avatar).</div>
+              </div>
+              <input id="id-avatar-url" type="url" placeholder="https://example.com/avatar.png" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Online Status</div>
+                <div class="setting-desc">Controls the bot's Discord presence indicator.</div>
+              </div>
+              <select id="id-status">
+                <option value="online">Online</option>
+                <option value="idle">Idle</option>
+                <option value="dnd">Do Not Disturb</option>
+                <option value="invisible">Invisible</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Activity Type &amp; Text</div>
+                <div class="setting-desc">Leave text empty to show dynamic server count + /help.</div>
+              </div>
+              <div class="inline-pair">
+                <select id="id-activity-type">
+                  <option value="watching">Watching</option>
+                  <option value="playing">Playing</option>
+                  <option value="listening">Listening</option>
+                  <option value="competing">Competing</option>
+                </select>
+                <input id="id-activity-text" type="text" maxlength="128" placeholder="Custom status text..." />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Security & Shields -->
+        <section id="tab-security" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h2>Security &amp; Auto-Moderation</h2>
+              <p class="muted">Toggle protections and manual Raid Mode for the selected server.</p>
+            </div>
+            <button id="btn-save-security" class="btn btn-primary">Save Security</button>
+          </div>
+
+          <div class="card">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Auto-Moderation</div>
+                <div class="setting-desc">Blocks Discord invites, scam/mega links, cross-channel spam bursts, and mass mentions.</div>
+              </div>
+              <label class="switch"><input id="sec-automod" type="checkbox" /><span></span></label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Owner Abuse Shield</div>
+                <div class="setting-desc">Deletes abusive messages/slurs directed at the server owner.</div>
+              </div>
+              <label class="switch"><input id="sec-owner-shield" type="checkbox" /><span></span></label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Anti-Nuke Guard</div>
+                <div class="setting-desc">Strips roles and applies 7d timeout on rapid deletions or bans (2+ in 30s).</div>
+              </div>
+              <label class="switch"><input id="sec-antinuke" type="checkbox" /><span></span></label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Anti-Raid Join Flood</div>
+                <div class="setting-desc">Auto-activates 5m Raid Mode &amp; 15m quarantine when 5+ users join within 15s.</div>
+              </div>
+              <label class="switch"><input id="sec-antiraid" type="checkbox" /><span></span></label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Manual Raid Mode</div>
+                <div class="setting-desc" id="raid-status-text">Currently inactive</div>
+              </div>
+              <div class="inline-pair">
+                <button id="btn-raid-on" class="btn btn-primary btn-sm">Enable (30m)</button>
+                <button id="btn-raid-off" class="btn btn-secondary btn-sm">Disable</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Channels & Roles -->
+        <section id="tab-setup" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h2>Channels &amp; Roles Setup</h2>
+              <p class="muted">Map server channels, categories, staff roles, and join auto-role.</p>
+            </div>
+            <div class="inline-pair">
+              <button id="btn-reset-guild" class="btn btn-danger-outline btn-sm">Reset Defaults</button>
+              <button id="btn-save-setup" class="btn btn-primary">Save Setup</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Moderation &amp; Security Log Channel</div>
+                <div class="setting-desc">Receives auto-mod actions, anti-nuke alerts, ticket transcripts, and join/leave logs.</div>
+              </div>
+              <select id="cfg-log-ch"></select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Chat Message Log Channel</div>
+                <div class="setting-desc">Logs deleted, bulk-deleted, and edited messages.</div>
+              </div>
+              <select id="cfg-chat-log-ch"></select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Welcome Channel &amp; Messages</div>
+                <div class="setting-desc">Post welcome cards when new members join.</div>
+              </div>
+              <div class="inline-pair">
+                <select id="cfg-welcome-ch"></select>
+                <label class="switch"><input id="cfg-welcome-enabled" type="checkbox" /><span></span></label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Join Auto-Role</div>
+                <div class="setting-desc">Automatically assigned to every new member upon joining.</div>
+              </div>
+              <select id="cfg-welcome-role"></select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Ticket Category</div>
+                <div class="setting-desc">Category where new support ticket channels are created.</div>
+              </div>
+              <select id="cfg-ticket-cat"></select>
+            </div>
+
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Configured Staff Roles</div>
+                <div class="setting-desc">Holders get staff command access &amp; auto-mod exemption (in addition to Discord permissions).</div>
+              </div>
+              <div id="staff-roles-picker" class="chip-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Whitelist -->
+        <section id="tab-whitelist" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h2>Spam &amp; Auto-Mod Whitelist</h2>
+              <p class="muted">Members holding whitelisted roles are never timed out or purged for multi-channel spam.</p>
+            </div>
+            <button id="btn-create-whitelist" class="btn btn-primary">Create / Register @Whitelisted</button>
+          </div>
+
+          <div class="card">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Add Existing Role to Whitelist</div>
+                <div class="setting-desc">Built-in default names (<span class="mono">Whitelisted</span>, <span class="mono">Spam Whitelist</span>) also match automatically.</div>
+              </div>
+              <div class="inline-pair">
+                <select id="wl-role-select"></select>
+                <button id="btn-wl-add" class="btn btn-secondary">Add Role</button>
+              </div>
+            </div>
+
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Active Whitelisted Roles</div>
+                <div class="setting-desc">Saved role IDs and active built-in default roles in this server.</div>
+              </div>
+              <div id="wl-active-list" class="stack-sm"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Automation & VC -->
+        <section id="tab-automation" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h2>Automation, YouTube, Bump, Temp VC &amp; Tickets</h2>
+              <p class="muted">Configure background watchers, sticky embeds, and instant channel panels.</p>
+            </div>
+          </div>
+
+          <!-- YouTube -->
+          <div class="card">
+            <h3>YouTube Upload Alerts</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">YouTube Channel (@handle, URL, or UC ID)</div>
+                <div class="setting-desc" id="yt-current-info">Not configured</div>
+              </div>
+              <input id="yt-input" type="text" placeholder="@handle or https://youtube.com/channel/UC..." />
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Alert Post Channel &amp; Ping Role</div>
+                <div class="setting-desc">Where new upload embeds are posted and which role gets pinged.</div>
+              </div>
+              <div class="inline-pair">
+                <select id="yt-post-ch"></select>
+                <select id="yt-ping-role"></select>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button id="btn-yt-disable" class="btn btn-danger-outline btn-sm">Disable Alerts</button>
+              <button id="btn-yt-save" class="btn btn-primary btn-sm">Save YouTube Config</button>
+            </div>
+          </div>
+
+          <!-- Disboard Bump -->
+          <div class="card">
+            <h3>Disboard Bump Reminder</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Bump Reminder Target User ID</div>
+                <div class="setting-desc" id="bump-status-info">Leave empty to ping the server owner when bump is ready.</div>
+              </div>
+              <div class="inline-pair">
+                <input id="bump-user-id" type="text" class="mono" placeholder="Server Owner ID (optional)" />
+                <button id="btn-bump-save" class="btn btn-secondary btn-sm">Save User ID</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sticky Messages -->
+          <div class="card">
+            <h3>Sticky Bottom Messages</h3>
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Add / Update Sticky Message</div>
+                <div class="setting-desc">Automatically stays pinned at the bottom of the chosen channel.</div>
+              </div>
+              <div class="stack-sm full-input-col">
+                <select id="sticky-ch"></select>
+                <input id="sticky-title" type="text" placeholder="Sticky Title" />
+                <textarea id="sticky-body" rows="3" placeholder="Sticky body text..."></textarea>
+                <button id="btn-sticky-set" class="btn btn-primary btn-sm">Set Sticky</button>
+              </div>
+            </div>
+            <div id="sticky-list" class="stack-sm"></div>
+          </div>
+
+          <!-- Temp VC & Ticket Panel -->
+          <div class="card">
+            <h3>Temp VC Hub &amp; Support Ticket Panel</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Join-to-Create Temp VC Hub</div>
+                <div class="setting-desc" id="tempvc-info">Not created yet</div>
+              </div>
+              <div class="inline-pair">
+                <select id="tempvc-cat"></select>
+                <button id="btn-tempvc-create" class="btn btn-secondary btn-sm">Create Hub VC</button>
+              </div>
+            </div>
+
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Post Support Ticket Panel</div>
+                <div class="setting-desc">Sends a persistent "Open Ticket" button embed to the selected channel.</div>
+              </div>
+              <div class="stack-sm full-input-col">
+                <select id="ticket-panel-ch"></select>
+                <input id="ticket-panel-title" type="text" value="📩 Support & Help Desk" />
+                <textarea id="ticket-panel-desc" rows="2">Need help from staff? Click Open Ticket below to create a private support channel.</textarea>
+                <button id="btn-ticket-post" class="btn btn-primary btn-sm">Post Ticket Panel</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: AI Chat -->
+        <section id="tab-ai" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h2>AI Chat Configuration</h2>
+              <p class="muted">Configure Groq AI availability, allowed channels, and server-specific instructions.</p>
+            </div>
+            <button id="btn-save-ai" class="btn btn-primary">Save AI Settings</button>
+          </div>
+
+          <div class="card">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">AI Chat Enabled</div>
+                <div class="setting-desc" id="groq-model-info">Replies when mentioned or replied to.</div>
+              </div>
+              <label class="switch"><input id="ai-enabled" type="checkbox" /><span></span></label>
+            </div>
+
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Allowed AI Channels</div>
+                <div class="setting-desc">Select specific channels, or leave all unchecked to allow replies in any channel when tagged.</div>
+              </div>
+              <div id="ai-channels-picker" class="chip-grid"></div>
+            </div>
+
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Server Custom Instructions</div>
+                <div class="setting-desc">Optional context (games, rules, channels) appended to the AI prompt for this server.</div>
+              </div>
+              <textarea id="ai-custom-prompt" class="full-input-col" rows="4" maxlength="1200" placeholder="e.g. This is a Valorant & Free Fire community. Direct tournament queries to #scrims."></textarea>
+            </div>
+
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Test AI Live</div>
+                <div class="setting-desc">Send a test prompt through the live Groq fallback pipeline.</div>
+              </div>
+              <div class="stack-sm full-input-col">
+                <div class="inline-pair">
+                  <input id="ai-test-input" type="text" placeholder="Ask Revo something..." />
+                  <button id="btn-ai-test" class="btn btn-secondary btn-sm">Test Reply</button>
+                </div>
+                <div id="ai-test-output" class="mono-box hidden"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Publish & Logs -->
+        <section id="tab-publish" class="tab-panel">
+          <div class="section-head">
+            <div>
+              <h2>Publish Embed &amp; Live Activity</h2>
+              <p class="muted">Send announcements directly from the dashboard and inspect recent bot events.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Post Custom Embed / Announcement</h3>
+            <div class="stack-sm">
+              <div class="inline-pair">
+                <select id="pub-ch"></select>
+                <input id="pub-title" type="text" placeholder="Embed Title" />
+              </div>
+              <textarea id="pub-desc" rows="4" placeholder="Announcement / post description..."></textarea>
+              <div class="inline-pair">
+                <input id="pub-btn-label" type="text" placeholder="Optional Button Text" />
+                <input id="pub-btn-url" type="url" placeholder="https://... (Optional Button URL)" />
+                <button id="btn-pub-send" class="btn btn-primary">Send Post</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Recent Activity Feed</h3>
+            <div id="activity-log-list" class="log-feed"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

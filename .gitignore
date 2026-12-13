@@ -21,4 +21,5 @@ _archive/
 *.jpg
 *.jpeg
 *.html
+!frontend/*.html
 bump_state.json

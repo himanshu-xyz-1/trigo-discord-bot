@@ -13,6 +13,8 @@ from .config import (
     DISBOARD_BOT_ID,
     GUILD_ID,
     apply_bot_presence,
+    build_welcome_payload,
+    format_member_template,
     get_bot_settings,
     get_guild_config,
     is_ignored_log_channel,
@@ -98,24 +100,19 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
         if not quarantined and cfg.get("welcome_enabled", True):
             welcome_ch = resolve_text_channel(guild, "welcome_channel_id", ("welcome", "greetings", "spawn", "general"))
             if welcome_ch:
-                rules_ch = discord.utils.find(lambda c: c.name.lower() == "rules", guild.text_channels)
-                embed = discord.Embed(
-                    title=f"👋 Welcome to {guild.name}, {member.display_name}!",
-                    description=(
-                        f"Hey {member.mention}, welcome to **{guild.name}**!\n"
-                        f"You are member **#{guild.member_count}**.\n"
-                        + (f"\n• Check out {rules_ch.mention} to get started." if rules_ch else "")
-                    ),
-                    color=discord.Color.gold(),
-                    timestamp=datetime.datetime.now(datetime.timezone.utc),
-                )
-                if member.display_avatar:
-                    embed.set_thumbnail(url=member.display_avatar.url)
-                embed.set_footer(text=f"User ID: {member.id}")
+                content, embed = build_welcome_payload(guild, member, cfg)
                 try:
-                    await welcome_ch.send(content=f"Welcome {member.mention}!", embed=embed)
+                    await welcome_ch.send(content=content, embed=embed)
                 except Exception as e:
-                    print(f"[Join] Failed sending welcome embed in {guild.name}: {e}")
+                    print(f"[Join] Failed sending welcome in {guild.name}: {e}")
+
+        if not quarantined and cfg.get("welcome_dm_enabled", False):
+            dm_txt = format_member_template(cfg.get("welcome_dm_message", ""), member, guild).strip()
+            if dm_txt:
+                try:
+                    await member.send(dm_txt[:2000])
+                except Exception:
+                    pass
 
         await send_mod_log(
             guild,
@@ -126,10 +123,22 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
 
     @bot.event
     async def on_member_remove(member: discord.Member):
+        guild = member.guild
+        cfg = get_guild_config(guild.id)
+        if cfg.get("goodbye_enabled", False):
+            bye_ch = resolve_text_channel(guild, "goodbye_channel_id", ("welcome", "greetings", "spawn", "general"))
+            if bye_ch:
+                bye_txt = format_member_template(cfg.get("goodbye_message", ""), member, guild).strip()
+                if bye_txt:
+                    try:
+                        await bye_ch.send(bye_txt[:2000])
+                    except Exception as e:
+                        print(f"[Leave] Failed sending goodbye in {guild.name}: {e}")
+
         await send_mod_log(
-            member.guild,
+            guild,
             "📤 Member Left",
-            f"{member.mention} (`{member}`) left or was removed. Remaining: **{member.guild.member_count}**",
+            f"{member.mention} (`{member}`) left or was removed. Remaining: **{guild.member_count}**",
             discord.Color.red(),
         )
 

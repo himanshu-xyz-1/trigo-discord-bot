@@ -43,6 +43,7 @@ from .config import (
     add_whitelist_role,
     apply_bot_presence,
     build_ai_system_prompt,
+    build_welcome_payload,
     get_bot_settings,
     get_dashboard_auth_secrets,
     get_guild_config,
@@ -52,6 +53,7 @@ from .config import (
     remove_whitelist_role,
     reset_guild_config,
     resolve_effective_guild_config,
+    resolve_text_channel,
     save_json_dict,
     update_bot_settings,
     update_guild_config,
@@ -117,6 +119,7 @@ def _serialize_guild_config(cfg: dict) -> dict:
         "chat_log_channel_id",
         "welcome_channel_id",
         "welcome_role_id",
+        "goodbye_channel_id",
         "ticket_category_id",
         "tempvc_category_id",
         "yt_post_channel_id",
@@ -451,6 +454,7 @@ def build_dashboard_app(bot: commands.Bot) -> web.Application:
             "chat_log_channel_id",
             "welcome_channel_id",
             "welcome_role_id",
+            "goodbye_channel_id",
             "ticket_category_id",
             "tempvc_category_id",
             "yt_post_channel_id",
@@ -460,11 +464,23 @@ def build_dashboard_app(bot: commands.Bot) -> web.Application:
         list_id_fields = {"staff_role_ids", "ai_channel_ids"}
         bool_fields = {
             "welcome_enabled",
+            "welcome_show_pfp",
+            "welcome_dm_enabled",
+            "goodbye_enabled",
             "ai_enabled",
             "automod_enabled",
             "owner_shield_enabled",
             "antinuke_enabled",
             "antiraid_enabled",
+        }
+        str_limits = {
+            "ai_custom_prompt": 1200,
+            "welcome_content": 1800,
+            "welcome_title": 256,
+            "welcome_description": 3500,
+            "welcome_footer": 500,
+            "welcome_dm_message": 1800,
+            "goodbye_message": 1800,
         }
 
         updates: dict = {}
@@ -477,8 +493,22 @@ def build_dashboard_app(bot: commands.Bot) -> web.Application:
                 updates[key] = [int(x) for x in val if str(x).isdigit()]
             elif key in bool_fields:
                 updates[key] = bool(val)
-            elif key == "ai_custom_prompt":
-                updates[key] = str(val or "").strip()[:1200]
+            elif key in str_limits:
+                updates[key] = str(val or "").strip()[: str_limits[key]]
+            elif key == "welcome_mode":
+                mode = str(val or "embed").strip().lower()
+                updates[key] = mode if mode in ("embed", "text", "both") else "embed"
+            elif key == "welcome_color":
+                raw_col = str(val or "#B4141E").strip()
+                if not raw_col.startswith("#"):
+                    raw_col = "#" + raw_col
+                if len(raw_col) == 7:
+                    updates[key] = raw_col.upper()
+            elif key == "welcome_image_url":
+                img = str(val or "").strip()[:512]
+                if img and not (img.startswith("http://") or img.startswith("https://")):
+                    return web.json_response({"error": "Banner / GIF URL must start with http:// or https://"}, status=400)
+                updates[key] = img
 
         if not updates:
             return web.json_response({"error": "No valid configuration fields provided"}, status=400)
@@ -682,6 +712,34 @@ def build_dashboard_app(bot: commands.Bot) -> web.Application:
             return web.json_response({"error": "Groq AI returned no reply (check GROQ_API_KEY)"}, status=502)
         return web.json_response({"ok": True, "reply": reply})
 
+    async def api_guild_test_welcome(request: web.Request):
+        guild = _get_guild_or_404(request.match_info["guild_id"])
+        data = await request.json() if request.can_read_body else {}
+        cfg = resolve_effective_guild_config(guild)
+        # Allow unsaved live form preview override during test send
+        for k, v in (data or {}).items():
+            if k in DEFAULT_GUILD_CONFIG:
+                if k.endswith("_id"):
+                    cfg[k] = _to_id(v)
+                else:
+                    cfg[k] = v
+
+        welcome_ch = None
+        if cfg.get("welcome_channel_id"):
+            ch = guild.get_channel(int(cfg["welcome_channel_id"]))
+            if isinstance(ch, discord.TextChannel):
+                welcome_ch = ch
+        if not welcome_ch:
+            welcome_ch = resolve_text_channel(guild, "welcome_channel_id", ("welcome", "greetings", "spawn", "general"))
+        if not welcome_ch:
+            return web.json_response({"error": "No welcome channel found or selected"}, status=400)
+
+        owner_member = guild.get_member(_get_effective_owner_id(bot)) or guild.me
+        content, embed = build_welcome_payload(guild, owner_member, cfg)
+        await welcome_ch.send(content=content, embed=embed)
+        push_activity_log("greetings", guild.name, f"Sent test greeting to #{welcome_ch.name}")
+        return web.json_response({"ok": True, "message": f"Test greeting sent to #{welcome_ch.name}"})
+
     app.router.add_get("/", handle_index)
     app.router.add_get("/auth/discord", auth_discord)
     app.router.add_get("/auth/callback", auth_callback)
@@ -702,6 +760,7 @@ def build_dashboard_app(bot: commands.Bot) -> web.Application:
     app.router.add_post("/api/guild/{guild_id}/announce", api_guild_announce)
     app.router.add_post("/api/guild/{guild_id}/healthcheck", api_guild_healthcheck)
     app.router.add_post("/api/guild/{guild_id}/ai-test", api_guild_ai_test)
+    app.router.add_post("/api/guild/{guild_id}/test-welcome", api_guild_test_welcome)
 
     if os.path.isdir(FRONTEND_DIR):
         app.router.add_static("/static", FRONTEND_DIR)

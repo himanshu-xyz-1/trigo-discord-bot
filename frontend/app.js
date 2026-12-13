@@ -237,9 +237,26 @@ function renderGuildSections(state) {
   // Greetings
   populateSelect($("cfg-welcome-ch"), guild.channels, "Auto-detect (#welcome / #general)", "id", (c) => `#${c.name}`);
   populateSelect($("cfg-welcome-role"), guild.roles, "Disabled (No auto-role)", "id", (r) => `@${r.name}`);
+  populateSelect($("bye-ch"), guild.channels, "Same as Welcome channel", "id", (c) => `#${c.name}`);
   $("cfg-welcome-ch").value = cfg.welcome_channel_id || "";
   $("cfg-welcome-enabled").checked = !!cfg.welcome_enabled;
   $("cfg-welcome-role").value = cfg.welcome_role_id || "";
+
+  $("wel-mode").value = cfg.welcome_mode || "embed";
+  $("wel-color").value = cfg.welcome_color || "#B4141E";
+  $("wel-color-hex").value = cfg.welcome_color || "#B4141E";
+  $("wel-show-pfp").checked = cfg.welcome_show_pfp !== false;
+  $("wel-image-url").value = cfg.welcome_image_url || "";
+  $("wel-content").value = cfg.welcome_content ?? "Welcome {user}!";
+  $("wel-title").value = cfg.welcome_title ?? "👋 Welcome to {server}, {username}!";
+  $("wel-desc").value = cfg.welcome_description ?? "";
+  $("wel-footer").value = cfg.welcome_footer ?? "";
+  $("wel-dm-enabled").checked = !!cfg.welcome_dm_enabled;
+  $("wel-dm-msg").value = cfg.welcome_dm_message ?? "";
+  $("bye-enabled").checked = !!cfg.goodbye_enabled;
+  $("bye-ch").value = cfg.goodbye_channel_id || "";
+  $("bye-msg").value = cfg.goodbye_message ?? "";
+  updateWelcomePreview();
 
   // Roles & Whitelist
   selectedStaffRoles = new Set(cfg.staff_role_ids || []);
@@ -352,6 +369,58 @@ function renderGuildSections(state) {
 
   // Publish tab
   populateSelect($("pub-ch"), guild.channels, "Select target channel...", "id", (c) => `#${c.name}`);
+}
+
+function formatPreviewTokens(raw) {
+  const guildName = appState?.guild?.name || "Archons~";
+  const count = String(appState?.guild?.member_count || 42);
+  return String(raw || "")
+    .replaceAll("{user}", "@RevoMember")
+    .replaceAll("{username}", "RevoMember")
+    .replaceAll("{tag}", "RevoMember")
+    .replaceAll("{server}", guildName)
+    .replaceAll("{member_count}", count);
+}
+
+function updateWelcomePreview() {
+  const botName = appState?.bot?.display_name || "Revo";
+  const botAv = appState?.bot?.avatar_url || "";
+  $("prev-bot-name").textContent = botName;
+  if (botAv) {
+    $("prev-bot-av").src = botAv;
+    $("prev-pfp").src = botAv;
+  }
+
+  const mode = $("wel-mode").value || "embed";
+  const color = $("wel-color").value || "#B4141E";
+  const content = formatPreviewTokens($("wel-content").value);
+  const title = formatPreviewTokens($("wel-title").value);
+  const desc = formatPreviewTokens($("wel-desc").value);
+  const footer = formatPreviewTokens($("wel-footer").value);
+  const imgUrl = $("wel-image-url").value.trim();
+  const showPfp = $("wel-show-pfp").checked;
+
+  if (mode === "text") {
+    $("prev-content").textContent = [content, desc].filter(Boolean).join("\n");
+    $("prev-embed").classList.add("hidden");
+    return;
+  }
+
+  $("prev-embed").classList.remove("hidden");
+  $("prev-embed").style.borderLeftColor = color;
+  $("prev-content").textContent = mode === "embed" && !content.trim() ? "" : content;
+  $("prev-title").textContent = title;
+  $("prev-desc").textContent = desc;
+  $("prev-footer").textContent = footer;
+  $("prev-pfp").classList.toggle("hidden", !showPfp);
+
+  const banner = $("prev-banner");
+  if (imgUrl.startsWith("http://") || imgUrl.startsWith("https://")) {
+    banner.src = imgUrl;
+    banner.classList.remove("hidden");
+  } else {
+    banner.classList.add("hidden");
+  }
 }
 
 async function runHealthCheck(silent = false) {
@@ -565,10 +634,68 @@ async function init() {
         welcome_enabled: $("cfg-welcome-enabled").checked,
         welcome_channel_id: $("cfg-welcome-ch").value,
         welcome_role_id: $("cfg-welcome-role").value,
+        welcome_mode: $("wel-mode").value,
+        welcome_color: $("wel-color-hex").value,
+        welcome_show_pfp: $("wel-show-pfp").checked,
+        welcome_image_url: $("wel-image-url").value.trim(),
+        welcome_content: $("wel-content").value,
+        welcome_title: $("wel-title").value,
+        welcome_description: $("wel-desc").value,
+        welcome_footer: $("wel-footer").value,
+        welcome_dm_enabled: $("wel-dm-enabled").checked,
+        welcome_dm_message: $("wel-dm-msg").value,
+        goodbye_enabled: $("bye-enabled").checked,
+        goodbye_channel_id: $("bye-ch").value,
+        goodbye_message: $("bye-msg").value,
       },
       "Greetings settings saved"
     )
   );
+
+  $("btn-test-welcome").addEventListener("click", async () => {
+    if (!selectedGuildId) return;
+    try {
+      const r = await api(`/api/guild/${selectedGuildId}/test-welcome`, {
+        method: "POST",
+        body: JSON.stringify({
+          welcome_channel_id: $("cfg-welcome-ch").value,
+          welcome_mode: $("wel-mode").value,
+          welcome_color: $("wel-color-hex").value,
+          welcome_show_pfp: $("wel-show-pfp").checked,
+          welcome_image_url: $("wel-image-url").value.trim(),
+          welcome_content: $("wel-content").value,
+          welcome_title: $("wel-title").value,
+          welcome_description: $("wel-desc").value,
+          welcome_footer: $("wel-footer").value,
+        }),
+      });
+      showToast(r.message);
+    } catch (err) {
+      showToast(err.message, false);
+    }
+  });
+
+  $("wel-color").addEventListener("input", (e) => {
+    $("wel-color-hex").value = e.target.value.toUpperCase();
+    updateWelcomePreview();
+  });
+  $("wel-color-hex").addEventListener("input", (e) => {
+    const v = e.target.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) $("wel-color").value = v;
+    updateWelcomePreview();
+  });
+  ["wel-mode", "wel-show-pfp", "wel-image-url", "wel-content", "wel-title", "wel-desc", "wel-footer"].forEach((id) => {
+    $(id).addEventListener("input", updateWelcomePreview);
+    $(id).addEventListener("change", updateWelcomePreview);
+  });
+  document.querySelectorAll("[data-token]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = $("wel-desc");
+      target.value = (target.value || "") + btn.dataset.token;
+      updateWelcomePreview();
+      target.focus();
+    });
+  });
   $("btn-save-staff-roles").addEventListener("click", () =>
     saveGuildPatch({ staff_role_ids: Array.from(selectedStaffRoles) }, "Staff roles saved")
   );

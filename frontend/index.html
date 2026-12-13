@@ -422,26 +422,170 @@
                   <h2>Greetings</h2>
                   <label class="switch"><input id="cfg-welcome-enabled" type="checkbox" /><span></span></label>
                 </div>
-                <p class="muted">Welcome new members with custom embeds and automatically assign a starter role on join.</p>
+                <p class="muted">Customize welcome messages, embed colors, member PFP thumbnail, animated GIF banners, DMs, and goodbye alerts.</p>
               </div>
             </div>
-            <button id="btn-save-greetings" class="btn btn-primary">Save Greetings</button>
+            <div class="inline-pair">
+              <button id="btn-test-welcome" class="btn btn-secondary">Send Test Greeting</button>
+              <button id="btn-save-greetings" class="btn btn-primary">Save Greetings</button>
+            </div>
           </div>
 
           <div class="panel-card">
+            <h3>Channel &amp; Auto-Role</h3>
             <div class="setting-row">
               <div>
                 <div class="setting-title">Welcome Message Channel</div>
-                <div class="setting-desc">Where new member welcome cards are posted (auto-detects #welcome or #general if unset).</div>
+                <div class="setting-desc">Where new member welcome cards are posted.</div>
               </div>
               <select id="cfg-welcome-ch"></select>
             </div>
             <div class="setting-row">
               <div>
                 <div class="setting-title">Auto-Role on Join</div>
-                <div class="setting-desc">Assigned automatically whenever a new member joins the server.</div>
+                <div class="setting-desc">Assigned automatically whenever a new member joins.</div>
               </div>
               <select id="cfg-welcome-role"></select>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-head">
+              <div>
+                <h3>Welcome Card Designer &amp; Live Preview</h3>
+                <p class="muted">Click any tag to insert: <span class="token-row"><button type="button" class="token-pill" data-token="{user}">{user}</button><button type="button" class="token-pill" data-token="{username}">{username}</button><button type="button" class="token-pill" data-token="{server}">{server}</button><button type="button" class="token-pill" data-token="{member_count}">{member_count}</button></span></p>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Message Format &amp; Accent Color</div>
+                <div class="setting-desc">Choose Embed Card (supports PFP + animated GIFs), Plain Text, or Both.</div>
+              </div>
+              <div class="inline-pair">
+                <select id="wel-mode">
+                  <option value="embed">Embed Card</option>
+                  <option value="both">Text + Embed</option>
+                  <option value="text">Plain Text Only</option>
+                </select>
+                <input id="wel-color" type="color" value="#B4141E" class="color-input" title="Embed accent color" />
+                <input id="wel-color-hex" type="text" value="#B4141E" maxlength="7" class="mono color-hex-input" />
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Show Member PFP (Avatar Thumbnail)</div>
+                <div class="setting-desc">Displays the joining user's Discord profile picture on the welcome embed.</div>
+              </div>
+              <label class="switch"><input id="wel-show-pfp" type="checkbox" /><span></span></label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Banner Image or Animated GIF URL</div>
+                <div class="setting-desc">Paste any direct .gif, .png, .jpg, or .webp URL (Discord animates .gif banners live).</div>
+              </div>
+              <input id="wel-image-url" type="url" class="full-input-col" placeholder="https://media.tenor.com/.../welcome.gif" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Ping / Outside Message</div>
+                <div class="setting-desc">Shown above the embed card (used to mention the user).</div>
+              </div>
+              <input id="wel-content" type="text" class="full-input-col" placeholder="Welcome {user}!" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Embed Title</div>
+                <div class="setting-desc">Heading shown inside the welcome embed.</div>
+              </div>
+              <input id="wel-title" type="text" class="full-input-col" placeholder="👋 Welcome to {server}, {username}!" />
+            </div>
+
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Welcome Description</div>
+                <div class="setting-desc">Main message body (supports **bold**, channel mentions, and line breaks).</div>
+              </div>
+              <textarea id="wel-desc" class="full-input-col" rows="4" placeholder="Hey {user}, welcome to **{server}**!"></textarea>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Embed Footer</div>
+                <div class="setting-desc">Small bottom text on the welcome card.</div>
+              </div>
+              <input id="wel-footer" type="text" class="full-input-col" placeholder="{server} • Member #{member_count}" />
+            </div>
+
+            <!-- Live Discord Preview -->
+            <div class="discord-preview-wrap">
+              <div class="preview-label">Live Discord Preview</div>
+              <div class="discord-msg">
+                <img id="prev-bot-av" class="discord-av" src="" alt="" />
+                <div class="discord-msg-body">
+                  <div class="discord-msg-head">
+                    <strong id="prev-bot-name">Revo</strong>
+                    <span class="discord-app-tag">APP</span>
+                    <span class="discord-ts">Today at 9:15 PM</span>
+                  </div>
+                  <div id="prev-content" class="discord-content"></div>
+                  <div id="prev-embed" class="discord-embed">
+                    <div class="discord-embed-main">
+                      <div class="discord-embed-text">
+                        <div id="prev-title" class="discord-embed-title"></div>
+                        <div id="prev-desc" class="discord-embed-desc"></div>
+                      </div>
+                      <img id="prev-pfp" class="discord-embed-thumb" src="" alt="Member PFP" />
+                    </div>
+                    <img id="prev-banner" class="discord-embed-image hidden" src="" alt="Welcome Banner" />
+                    <div id="prev-footer" class="discord-embed-footer"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>Welcome DM &amp; Goodbye Message</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Send Private Welcome DM</div>
+                <div class="setting-desc">Automatically DMs new members when they join.</div>
+              </div>
+              <label class="switch"><input id="wel-dm-enabled" type="checkbox" /><span></span></label>
+            </div>
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Welcome DM Text</div>
+                <div class="setting-desc">Sent privately to the member's DMs (supports placeholders).</div>
+              </div>
+              <textarea id="wel-dm-msg" class="full-input-col" rows="2" placeholder="Welcome to **{server}**, {username}!"></textarea>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Goodbye (Leave) Message</div>
+                <div class="setting-desc">Post a message when someone leaves the server.</div>
+              </div>
+              <label class="switch"><input id="bye-enabled" type="checkbox" /><span></span></label>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Goodbye Channel</div>
+                <div class="setting-desc">Channel for leave announcements.</div>
+              </div>
+              <select id="bye-ch"></select>
+            </div>
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Goodbye Message Text</div>
+                <div class="setting-desc">Supports {username}, {tag}, {server}, {member_count}.</div>
+              </div>
+              <textarea id="bye-msg" class="full-input-col" rows="2" placeholder="👋 **{username}** left **{server}**."></textarea>
             </div>
           </div>
         </section>

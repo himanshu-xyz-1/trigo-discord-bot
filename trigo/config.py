@@ -103,6 +103,19 @@ DEFAULT_GUILD_CONFIG: dict = {
     "welcome_channel_id": None,
     "welcome_enabled": True,
     "welcome_role_id": None,
+    "welcome_mode": "embed",
+    "welcome_content": "Welcome {user}!",
+    "welcome_title": "👋 Welcome to {server}, {username}!",
+    "welcome_description": "Hey {user}, welcome to **{server}**!\nYou are member **#{member_count}**.",
+    "welcome_color": "#B4141E",
+    "welcome_show_pfp": True,
+    "welcome_image_url": "",
+    "welcome_footer": "{server} • Member #{member_count}",
+    "welcome_dm_enabled": False,
+    "welcome_dm_message": "Welcome to **{server}**, {username}! Have a great time.",
+    "goodbye_enabled": False,
+    "goodbye_channel_id": None,
+    "goodbye_message": "👋 **{username}** left **{server}**.",
     "staff_role_ids": [],
     "ticket_category_id": None,
     "tempvc_category_id": None,
@@ -117,6 +130,71 @@ DEFAULT_GUILD_CONFIG: dict = {
     "antiraid_enabled": True,
     "bump_notify_user_id": None,
 }
+
+
+def format_member_template(template: str, member: discord.abc.User, guild: discord.Guild) -> str:
+    """Substitute welcome/goodbye placeholders cleanly without crashing on braces."""
+    text = str(template or "")
+    replacements = {
+        "{user}": getattr(member, "mention", f"@{member.display_name}"),
+        "{username}": getattr(member, "display_name", str(member)),
+        "{tag}": str(member),
+        "{server}": guild.name,
+        "{member_count}": str(guild.member_count or 0),
+    }
+    for token, value in replacements.items():
+        text = text.replace(token, value)
+    return text
+
+
+def _parse_hex_color(raw: str | None) -> discord.Color:
+    cleaned = str(raw or "").strip().lstrip("#")
+    if len(cleaned) == 6:
+        try:
+            return discord.Color(int(cleaned, 16))
+        except ValueError:
+            pass
+    return BRAND_COLOR
+
+
+def build_welcome_payload(
+    guild: discord.Guild,
+    member: discord.abc.User,
+    cfg: dict,
+) -> tuple[str | None, discord.Embed | None]:
+    """Build (content, embed) for welcome messages using guild customization."""
+    mode = str(cfg.get("welcome_mode", "embed") or "embed").lower()
+    content_raw = cfg.get("welcome_content", "Welcome {user}!")
+    content = format_member_template(content_raw, member, guild)[:2000] or None
+
+    if mode == "text":
+        body = format_member_template(cfg.get("welcome_description", ""), member, guild)
+        combined = "\n".join(part for part in (content, body) if part).strip()
+        return (combined[:2000] or f"Welcome {getattr(member, 'mention', '')}!"), None
+
+    title = format_member_template(cfg.get("welcome_title", ""), member, guild)[:256]
+    desc = format_member_template(cfg.get("welcome_description", ""), member, guild)[:4000]
+    footer_txt = format_member_template(cfg.get("welcome_footer", ""), member, guild)[:2048]
+
+    embed = discord.Embed(
+        title=title or None,
+        description=desc or None,
+        color=_parse_hex_color(cfg.get("welcome_color")),
+        timestamp=datetime.datetime.now(datetime.timezone.utc),
+    )
+    if cfg.get("welcome_show_pfp", True) and getattr(member, "display_avatar", None):
+        embed.set_thumbnail(url=member.display_avatar.url)
+
+    img_url = str(cfg.get("welcome_image_url", "") or "").strip()
+    if img_url.startswith("http://") or img_url.startswith("https://"):
+        embed.set_image(url=img_url)
+
+    if footer_txt:
+        embed.set_footer(text=footer_txt)
+
+    if mode == "embed" and not str(content_raw or "").strip():
+        content = None
+    return content, embed
 
 
 def load_json_dict(path: str, default: dict | None = None) -> dict:

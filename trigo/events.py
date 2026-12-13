@@ -13,6 +13,7 @@ from .config import (
     DISBOARD_BOT_ID,
     GUILD_ID,
     apply_bot_presence,
+    get_bot_settings,
     get_guild_config,
     is_ignored_log_channel,
     push_activity_log,
@@ -37,7 +38,24 @@ async def _send_chat_log(guild: discord.Guild, embed: discord.Embed, label: str)
         print(f"[ChatLog] Failed logging {label} in {guild.name}: {e}")
 
 
+async def _ensure_brand_nickname(guild: discord.Guild) -> None:
+    """Set server nickname to configured brand_name (Revo) if no custom nickname is set."""
+    if not guild.me or guild.me.nick is not None:
+        return
+    brand = (get_bot_settings().get("brand_name") or "Revo").strip()
+    if not brand or guild.me.name == brand:
+        return
+    try:
+        await guild.me.edit(nick=brand[:32], reason="Default Revo display name")
+    except Exception:
+        pass
+
+
 def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> None:
+    @bot.event
+    async def on_guild_join(guild: discord.Guild):
+        await _ensure_brand_nickname(guild)
+        push_activity_log("system", guild.name, "Bot joined new server")
     @bot.tree.error
     async def on_app_command_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
         original = getattr(error, "original", error)
@@ -273,6 +291,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
 
         for g in bot.guilds:
             await cleanup_stale_temp_vcs(g)
+            await _ensure_brand_nickname(g)
 
         for loop_name, loop_obj in (
             ("Disboard Bump Reminder", bump_reminder_loop),

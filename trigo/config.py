@@ -145,6 +145,7 @@ def save_json_dict(path: str, data: dict) -> None:
 RECENT_ACTIVITY_LOGS: deque[dict] = deque(maxlen=120)
 
 DEFAULT_BOT_SETTINGS: dict = {
+    "brand_name": "Revo",
     "status": "online",
     "activity_type": "watching",
     "activity_text": "",

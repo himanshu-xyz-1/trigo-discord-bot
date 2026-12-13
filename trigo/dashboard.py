@@ -233,11 +233,12 @@ def build_dashboard_app(bot: commands.Bot) -> web.Application:
     async def api_auth_status(request: web.Request):
         owner_id = _get_effective_owner_id(bot)
         authed = _verify_session(request.cookies.get(SESSION_COOKIE), owner_id)
+        brand = get_bot_settings().get("brand_name") or "Revo"
         return web.json_response(
             {
                 "authenticated": authed,
                 "oauth_enabled": _is_oauth_configured(),
-                "bot_name": bot.user.display_name if bot.user else "Revo",
+                "bot_name": brand,
                 "avatar_url": bot.user.display_avatar.url if (bot.user and bot.user.display_avatar) else "",
             }
         )
@@ -350,12 +351,13 @@ def build_dashboard_app(bot: commands.Bot) -> web.Application:
         }
         latency_ms = round(bot.latency * 1000) if bot.latency and bot.latency == bot.latency else 0
 
+        brand = get_bot_settings().get("brand_name") or "Revo"
         return web.json_response(
             {
                 "bot": {
                     "id": str(bot.user.id) if bot.user else "",
-                    "username": bot.user.name if bot.user else "Revo",
-                    "display_name": bot.user.display_name if bot.user else "Revo",
+                    "username": bot.user.name if bot.user else brand,
+                    "display_name": brand,
                     "avatar_url": bot.user.display_avatar.url if (bot.user and bot.user.display_avatar) else "",
                     "latency_ms": latency_ms,
                     "guild_count": len(bot.guilds),

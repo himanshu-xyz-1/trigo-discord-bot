@@ -12,6 +12,7 @@ from .config import (
     GROQ_MODELS,
     THINK_TAG_REGEX,
     build_ai_system_prompt,
+    get_bot_settings,
     get_guild_config,
     is_ignored_log_channel,
 )
@@ -132,7 +133,7 @@ async def handle_ai_chat(bot: discord.Client, message: discord.Message) -> None:
     AI_USER_COOLDOWN[user_key] = now
     AI_CHANNEL_COOLDOWN[message.channel.id] = now
 
-    bot_name = bot.user.display_name if bot.user else "Revo"
+    bot_name = get_bot_settings().get("brand_name") or "Revo"
     system_prompt = build_ai_system_prompt(bot_name, message.guild.name, cfg.get("ai_custom_prompt", ""))
 
     try:

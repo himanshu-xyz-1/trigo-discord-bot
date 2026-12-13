@@ -3,24 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Revo — Owner Dashboard</title>
+  <title>Revo — Dashboard</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
   <!-- Login Gate -->
   <div id="login-view" class="login-shell hidden">
     <div class="login-card">
-      <div class="banner-strip"></div>
+      <div class="login-hero"></div>
       <div class="login-body">
-        <div class="avatar-wrap login-avatar">
+        <div class="avatar-ring login-avatar">
           <img id="login-avatar" src="" alt="Revo" />
           <span class="status-dot"></span>
         </div>
         <h1 id="login-bot-name">Revo</h1>
-        <p class="muted">Owner Control Panel · Restricted Access</p>
+        <p class="muted">Owner Dashboard · Restricted Access</p>
 
         <form id="login-form" class="stack">
-          <label class="field-label" for="login-password">Dashboard Password</label>
+          <label class="field-label" for="login-password">Access Password</label>
           <input id="login-password" type="password" placeholder="Run /dashboard in Discord to view key" autocomplete="current-password" required />
           <button type="submit" class="btn btn-primary full-width">Unlock Dashboard</button>
         </form>
@@ -33,108 +33,233 @@
 
   <!-- Main Workspace -->
   <div id="app-view" class="app-shell hidden">
-    <header class="top-profile-header">
-      <div class="banner-strip"></div>
-      <div class="header-bar">
-        <div class="header-identity">
-          <div class="avatar-wrap header-avatar">
+    <!-- Sleek Top Global Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-cluster">
+          <div class="avatar-ring top-avatar">
             <img id="bot-avatar" src="" alt="Revo" />
-            <span id="bot-presence-dot" class="status-dot"></span>
+            <span id="bot-presence-dot" class="status-dot sm"></span>
           </div>
-          <div>
-            <div class="title-line">
-              <h1 id="bot-display-name">Revo</h1>
-              <span class="badge mono" id="bot-ping">-- ms</span>
-              <span class="badge mono" id="bot-guild-count">0 servers</span>
-            </div>
-            <p class="muted mono" id="bot-presence-preview">watching · /help</p>
-          </div>
+          <span class="brand-name" id="bot-display-name">Revo</span>
         </div>
 
-        <div class="header-actions">
-          <select id="guild-select" class="select-compact" aria-label="Select Discord Server"></select>
-          <button id="btn-sync-cmds" class="btn btn-secondary btn-sm">Sync Commands</button>
-          <button id="btn-refresh" class="btn btn-secondary btn-sm">Refresh</button>
-          <button id="btn-logout" class="btn btn-danger-outline btn-sm">Logout</button>
+        <span class="topbar-sep"></span>
+
+        <div class="guild-picker-wrap">
+          <span class="guild-initials" id="guild-initials">R</span>
+          <select id="guild-select" class="guild-select" aria-label="Select Server"></select>
         </div>
+
+        <button id="btn-search-trigger" class="search-trigger" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>Search settings</span>
+          <span class="kbd-group"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-top-health" class="top-link" type="button">Health</button>
+        <button id="btn-sync-cmds" class="top-link" type="button">Sync</button>
+        <button id="btn-refresh" class="top-link" type="button">Refresh</button>
+        <span class="ping-pill mono" id="bot-ping">-- ms</span>
+        <button id="btn-logout" class="owner-pill" type="button" title="Logout">
+          <img id="owner-pill-avatar" src="" alt="" />
+          <span>Owner</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
       </div>
     </header>
 
     <div class="workspace">
+      <!-- Categorized Sidebar -->
       <aside class="sidebar">
-        <nav class="nav-list">
-          <button class="nav-item active" data-tab="overview">Overview &amp; Health</button>
-          <button class="nav-item" data-tab="identity">Bot Identity</button>
-          <button class="nav-item" data-tab="security">Security &amp; Shields</button>
-          <button class="nav-item" data-tab="setup">Channels &amp; Roles</button>
-          <button class="nav-item" data-tab="whitelist">Spam Whitelist</button>
-          <button class="nav-item" data-tab="automation">Automation &amp; VC</button>
-          <button class="nav-item" data-tab="ai">AI Chat</button>
-          <button class="nav-item" data-tab="publish">Publish &amp; Logs</button>
-        </nav>
+        <div class="nav-group">
+          <button class="nav-item active" data-tab="overview">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
+            <span>Overview</span>
+          </button>
+          <button class="nav-item" data-tab="identity">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg></span>
+            <span>Bot Identity</span>
+          </button>
+        </div>
+
+        <div class="nav-section">Keep it safe</div>
+        <div class="nav-group">
+          <button class="nav-item" data-tab="automod">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+            <span>Auto Moderation</span>
+          </button>
+          <button class="nav-item" data-tab="security">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+            <span>Anti-Nuke &amp; Raid</span>
+          </button>
+          <button class="nav-item" data-tab="logging">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
+            <span>Logging</span>
+          </button>
+        </div>
+
+        <div class="nav-section">Welcome &amp; roles</div>
+        <div class="nav-group">
+          <button class="nav-item" data-tab="greetings">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></span>
+            <span>Greetings</span>
+          </button>
+          <button class="nav-item" data-tab="roles">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg></span>
+            <span>Roles &amp; Whitelist</span>
+          </button>
+        </div>
+
+        <div class="nav-section">Support &amp; voice</div>
+        <div class="nav-group">
+          <button class="nav-item" data-tab="tickets">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span>
+            <span>Tickets</span>
+          </button>
+          <button class="nav-item" data-tab="tempvc">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></span>
+            <span>Temp Voice</span>
+          </button>
+        </div>
+
+        <div class="nav-section">Automation &amp; AI</div>
+        <div class="nav-group">
+          <button class="nav-item" data-tab="automation">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+            <span>YouTube &amp; Bump</span>
+          </button>
+          <button class="nav-item" data-tab="sticky">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+            <span>Sticky Messages</span>
+          </button>
+          <button class="nav-item" data-tab="ai">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/></svg></span>
+            <span>AI Chat</span>
+          </button>
+        </div>
+
+        <div class="nav-section">Build &amp; monitor</div>
+        <div class="nav-group">
+          <button class="nav-item" data-tab="publish">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span>
+            <span>Messages &amp; Embeds</span>
+          </button>
+          <button class="nav-item" data-tab="activity">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+            <span>Activity Logs</span>
+          </button>
+        </div>
       </aside>
 
       <main class="content">
-        <!-- TAB: Overview & Health -->
+        <!-- TAB: Overview -->
         <section id="tab-overview" class="tab-panel active">
-          <div class="section-head">
-            <div>
-              <h2>Overview &amp; Diagnostics</h2>
-              <p class="muted">Live system status and self-diagnostic health check for the selected server.</p>
+          <div class="hero-card">
+            <div class="hero-top">
+              <div class="hero-guild">
+                <div class="guild-badge-lg" id="hero-guild-badge">R</div>
+                <div>
+                  <div class="hero-kicker">Server control center</div>
+                  <h1 id="hero-guild-name">Archons~</h1>
+                  <p class="hero-sub" id="hero-guild-meta">0 members · 0 servers connected</p>
+                </div>
+              </div>
+              <div class="inline-pair">
+                <button id="btn-run-health" class="btn btn-primary">Run /health check</button>
+              </div>
             </div>
-            <button id="btn-run-health" class="btn btn-primary">Run /health check</button>
+            <div class="hero-status-strip">
+              <div class="hero-bot-pill">
+                <img id="hero-bot-avatar" src="" alt="" />
+                <span id="hero-status-msg">Checking server status...</span>
+              </div>
+              <span class="mono muted" id="bot-presence-preview">online · watching</span>
+            </div>
           </div>
 
-          <div class="card">
-            <div class="kv-grid" id="overview-grid"></div>
+          <div class="panel-card">
+            <div class="card-head">
+              <div>
+                <h3>Start here</h3>
+                <p class="muted">Quick checklist to make sure every protection and feature is ready in this server.</p>
+              </div>
+            </div>
+            <div id="start-checklist" class="checklist"></div>
           </div>
 
-          <div id="health-result" class="card hidden">
-            <h3 id="health-title">Self-Diagnostic</h3>
-            <p id="health-desc" class="muted"></p>
-            <div id="health-fields" class="stack-sm"></div>
+          <div class="two-col">
+            <div class="panel-card">
+              <div class="card-head">
+                <div>
+                  <h3>Needs you</h3>
+                  <p class="muted">Live diagnostics from /health check.</p>
+                </div>
+                <button id="btn-refresh-health-card" class="btn btn-secondary btn-sm">Re-check</button>
+              </div>
+              <div id="needs-you-box" class="stack-sm">
+                <div class="muted">Click "Run /health check" to inspect live permissions &amp; channels.</div>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-head">
+                <div>
+                  <h3>System &amp; Loops</h3>
+                  <p class="muted">Live background services and latency.</p>
+                </div>
+              </div>
+              <div id="overview-grid" class="mini-kv-list"></div>
+            </div>
           </div>
         </section>
 
         <!-- TAB: Bot Identity -->
         <section id="tab-identity" class="tab-panel">
-          <div class="section-head">
-            <div>
-              <h2>Bot Identity &amp; Presence</h2>
-              <p class="muted">Change bot name, avatar, server nickname, online status, and activity.</p>
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Bot Identity</h2>
+                  <span class="badge-live mono" id="id-handle-badge">@Revo</span>
+                </div>
+                <p class="muted">Change bot name, server nickname, avatar image, online status, and activity text.</p>
+              </div>
             </div>
             <button id="btn-save-identity" class="btn btn-primary">Save Identity</button>
           </div>
 
-          <div class="card">
+          <div class="panel-card">
             <div class="setting-row">
               <div>
                 <div class="setting-title">Global Bot Username</div>
-                <div class="setting-desc">Discord limits global username edits (~2/hour). Server nickname below has no rate limit.</div>
+                <div class="setting-desc">Discord rate-limits global username edits (~2/hour). Server nickname below applies instantly.</div>
               </div>
-              <input id="id-username" type="text" maxlength="32" placeholder="Revo" />
+              <input id="id-username" type="text" maxlength="32" placeholder="Revo Core" />
             </div>
-
             <div class="setting-row">
               <div>
                 <div class="setting-title">Server Nickname</div>
-                <div class="setting-desc">Display name inside the selected server (leave empty to use global username).</div>
+                <div class="setting-desc">Display name inside the selected server (default auto-set to Revo).</div>
               </div>
-              <input id="id-nickname" type="text" maxlength="32" placeholder="Server nickname" />
+              <input id="id-nickname" type="text" maxlength="32" placeholder="Revo" />
             </div>
-
             <div class="setting-row">
               <div>
                 <div class="setting-title">Avatar Image URL</div>
-                <div class="setting-desc">Direct HTTPS image link (leave empty to keep current avatar).</div>
+                <div class="setting-desc">Direct HTTPS image link (leave blank to keep current avatar).</div>
               </div>
               <input id="id-avatar-url" type="url" placeholder="https://example.com/avatar.png" />
             </div>
-
             <div class="setting-row">
               <div>
                 <div class="setting-title">Online Status</div>
-                <div class="setting-desc">Controls the bot's Discord presence indicator.</div>
+                <div class="setting-desc">Presence badge displayed on Discord.</div>
               </div>
               <select id="id-status">
                 <option value="online">Online</option>
@@ -143,11 +268,10 @@
                 <option value="invisible">Invisible</option>
               </select>
             </div>
-
             <div class="setting-row">
               <div>
                 <div class="setting-title">Activity Type &amp; Text</div>
-                <div class="setting-desc">Leave text empty to show dynamic server count + /help.</div>
+                <div class="setting-desc">Leave text empty for automatic server count + /help.</div>
               </div>
               <div class="inline-pair">
                 <select id="id-activity-type">
@@ -156,55 +280,88 @@
                   <option value="listening">Listening</option>
                   <option value="competing">Competing</option>
                 </select>
-                <input id="id-activity-text" type="text" maxlength="128" placeholder="Custom status text..." />
+                <input id="id-activity-text" type="text" maxlength="128" placeholder="Custom activity..." />
               </div>
             </div>
           </div>
         </section>
 
-        <!-- TAB: Security & Shields -->
+        <!-- TAB: Auto Moderation -->
+        <section id="tab-automod" class="tab-panel">
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Auto Moderation</h2>
+                  <label class="switch"><input id="sec-automod" type="checkbox" /><span></span></label>
+                </div>
+                <p class="muted">Automatic filters for invites, Unicode scam spam, cross-channel spam bursts, mass mentions, and owner abuse.</p>
+              </div>
+            </div>
+            <button id="btn-save-automod" class="btn btn-primary">Save Filters</button>
+          </div>
+
+          <div class="panel-card">
+            <h3>Active Protection Shields</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Owner Abuse Shield</div>
+                <div class="setting-desc">Uses Groq AI (with Hinglish/English fallback) to delete abusive messages aimed at the server owner.</div>
+              </div>
+              <label class="switch"><input id="sec-owner-shield" type="checkbox" /><span></span></label>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Anti-Invite &amp; Scam Shield</div>
+                <div class="setting-desc">Deletes unauthorized Discord invite links and auto-bans/timeouts fancy-font scam or mega-link spam.</div>
+              </div>
+              <span class="pill-state" id="badge-automod-sub">Included in Auto-Mod</span>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Cross-Channel Spam &amp; Mass Mentions</div>
+                <div class="setting-desc">Applies 1h timeout + message purge on multi-channel spam (members with a Whitelisted role bypass this).</div>
+              </div>
+              <button class="btn btn-secondary btn-sm" data-jump="roles">Manage Whitelist</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Anti-Nuke & Raid -->
         <section id="tab-security" class="tab-panel">
-          <div class="section-head">
-            <div>
-              <h2>Security &amp; Auto-Moderation</h2>
-              <p class="muted">Toggle protections and manual Raid Mode for the selected server.</p>
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Anti-Nuke &amp; Anti-Raid</h2>
+                </div>
+                <p class="muted">Protect channels, roles, and bans from rogue staff and stop join-flood raids automatically.</p>
+              </div>
             </div>
             <button id="btn-save-security" class="btn btn-primary">Save Security</button>
           </div>
 
-          <div class="card">
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">Auto-Moderation</div>
-                <div class="setting-desc">Blocks Discord invites, scam/mega links, cross-channel spam bursts, and mass mentions.</div>
-              </div>
-              <label class="switch"><input id="sec-automod" type="checkbox" /><span></span></label>
-            </div>
-
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">Owner Abuse Shield</div>
-                <div class="setting-desc">Deletes abusive messages/slurs directed at the server owner.</div>
-              </div>
-              <label class="switch"><input id="sec-owner-shield" type="checkbox" /><span></span></label>
-            </div>
-
+          <div class="panel-card">
             <div class="setting-row">
               <div>
                 <div class="setting-title">Anti-Nuke Guard</div>
-                <div class="setting-desc">Strips roles and applies 7d timeout on rapid deletions or bans (2+ in 30s).</div>
+                <div class="setting-desc">Strips removable roles + 7d timeout when 2+ channel deletes, role deletes, or bans occur within 30s.</div>
               </div>
               <label class="switch"><input id="sec-antinuke" type="checkbox" /><span></span></label>
             </div>
-
             <div class="setting-row">
               <div>
-                <div class="setting-title">Anti-Raid Join Flood</div>
-                <div class="setting-desc">Auto-activates 5m Raid Mode &amp; 15m quarantine when 5+ users join within 15s.</div>
+                <div class="setting-title">Auto Anti-Raid Join Flood</div>
+                <div class="setting-desc">Activates 5m quarantine mode automatically when 5+ members join within 15s.</div>
               </div>
               <label class="switch"><input id="sec-antiraid" type="checkbox" /><span></span></label>
             </div>
-
             <div class="setting-row">
               <div>
                 <div class="setting-title">Manual Raid Mode</div>
@@ -218,190 +375,157 @@
           </div>
         </section>
 
-        <!-- TAB: Channels & Roles -->
-        <section id="tab-setup" class="tab-panel">
-          <div class="section-head">
-            <div>
-              <h2>Channels &amp; Roles Setup</h2>
-              <p class="muted">Map server channels, categories, staff roles, and join auto-role.</p>
+        <!-- TAB: Logging -->
+        <section id="tab-logging" class="tab-panel">
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Logging</h2>
+                </div>
+                <p class="muted">Choose where moderation actions, security alerts, ticket transcripts, and deleted/edited messages are logged.</p>
+              </div>
             </div>
-            <div class="inline-pair">
-              <button id="btn-reset-guild" class="btn btn-danger-outline btn-sm">Reset Defaults</button>
-              <button id="btn-save-setup" class="btn btn-primary">Save Setup</button>
-            </div>
+            <button id="btn-save-logging" class="btn btn-primary">Save Channels</button>
           </div>
 
-          <div class="card">
+          <div class="panel-card">
             <div class="setting-row">
               <div>
                 <div class="setting-title">Moderation &amp; Security Log Channel</div>
-                <div class="setting-desc">Receives auto-mod actions, anti-nuke alerts, ticket transcripts, and join/leave logs.</div>
+                <div class="setting-desc">Receives bans, kicks, timeouts, warnings, anti-nuke alerts, joins/leaves, and ticket transcripts.</div>
               </div>
               <select id="cfg-log-ch"></select>
             </div>
-
             <div class="setting-row">
               <div>
-                <div class="setting-title">Chat Message Log Channel</div>
-                <div class="setting-desc">Logs deleted, bulk-deleted, and edited messages.</div>
+                <div class="setting-title">Message Edit &amp; Delete Log Channel</div>
+                <div class="setting-desc">Logs message edits, deletions, ghost pings, and bulk purges.</div>
               </div>
               <select id="cfg-chat-log-ch"></select>
-            </div>
-
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">Welcome Channel &amp; Messages</div>
-                <div class="setting-desc">Post welcome cards when new members join.</div>
-              </div>
-              <div class="inline-pair">
-                <select id="cfg-welcome-ch"></select>
-                <label class="switch"><input id="cfg-welcome-enabled" type="checkbox" /><span></span></label>
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">Join Auto-Role</div>
-                <div class="setting-desc">Automatically assigned to every new member upon joining.</div>
-              </div>
-              <select id="cfg-welcome-role"></select>
-            </div>
-
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">Ticket Category</div>
-                <div class="setting-desc">Category where new support ticket channels are created.</div>
-              </div>
-              <select id="cfg-ticket-cat"></select>
-            </div>
-
-            <div class="setting-row align-top">
-              <div>
-                <div class="setting-title">Configured Staff Roles</div>
-                <div class="setting-desc">Holders get staff command access &amp; auto-mod exemption (in addition to Discord permissions).</div>
-              </div>
-              <div id="staff-roles-picker" class="chip-grid"></div>
             </div>
           </div>
         </section>
 
-        <!-- TAB: Whitelist -->
-        <section id="tab-whitelist" class="tab-panel">
-          <div class="section-head">
-            <div>
-              <h2>Spam &amp; Auto-Mod Whitelist</h2>
-              <p class="muted">Members holding whitelisted roles are never timed out or purged for multi-channel spam.</p>
+        <!-- TAB: Greetings -->
+        <section id="tab-greetings" class="tab-panel">
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Greetings</h2>
+                  <label class="switch"><input id="cfg-welcome-enabled" type="checkbox" /><span></span></label>
+                </div>
+                <p class="muted">Welcome new members with custom embeds and automatically assign a starter role on join.</p>
+              </div>
             </div>
-            <button id="btn-create-whitelist" class="btn btn-primary">Create / Register @Whitelisted</button>
+            <button id="btn-save-greetings" class="btn btn-primary">Save Greetings</button>
           </div>
 
-          <div class="card">
+          <div class="panel-card">
             <div class="setting-row">
               <div>
-                <div class="setting-title">Add Existing Role to Whitelist</div>
-                <div class="setting-desc">Built-in default names (<span class="mono">Whitelisted</span>, <span class="mono">Spam Whitelist</span>) also match automatically.</div>
+                <div class="setting-title">Welcome Message Channel</div>
+                <div class="setting-desc">Where new member welcome cards are posted (auto-detects #welcome or #general if unset).</div>
+              </div>
+              <select id="cfg-welcome-ch"></select>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Auto-Role on Join</div>
+                <div class="setting-desc">Assigned automatically whenever a new member joins the server.</div>
+              </div>
+              <select id="cfg-welcome-role"></select>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Roles & Whitelist -->
+        <section id="tab-roles" class="tab-panel">
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Roles &amp; Spam Whitelist</h2>
+                </div>
+                <p class="muted">Configure staff access roles and exempt specific roles from multi-channel spam timeouts.</p>
+              </div>
+            </div>
+            <div class="inline-pair">
+              <button id="btn-reset-guild" class="btn btn-danger-outline btn-sm">Reset Server Config</button>
+              <button id="btn-save-staff-roles" class="btn btn-primary">Save Staff Roles</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Staff Roles</div>
+                <div class="setting-desc">Members with these roles (or Administrator / Manage Messages) can run staff commands &amp; claim tickets.</div>
+              </div>
+              <div id="staff-roles-picker" class="chip-grid"></div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-head">
+              <div>
+                <h3>Spam Whitelist Roles</h3>
+                <p class="muted">Holders can post across multiple channels without getting timed out or purged.</p>
+              </div>
+              <button id="btn-create-whitelist" class="btn btn-primary btn-sm">Create @Whitelisted</button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Add Existing Role</div>
+                <div class="setting-desc">Built-in default role names (<span class="mono">Whitelisted</span>, <span class="mono">Spam Whitelist</span>) also match automatically.</div>
               </div>
               <div class="inline-pair">
                 <select id="wl-role-select"></select>
                 <button id="btn-wl-add" class="btn btn-secondary">Add Role</button>
               </div>
             </div>
-
-            <div class="setting-row align-top">
-              <div>
-                <div class="setting-title">Active Whitelisted Roles</div>
-                <div class="setting-desc">Saved role IDs and active built-in default roles in this server.</div>
-              </div>
-              <div id="wl-active-list" class="stack-sm"></div>
-            </div>
+            <div id="wl-active-list" class="stack-sm"></div>
           </div>
         </section>
 
-        <!-- TAB: Automation & VC -->
-        <section id="tab-automation" class="tab-panel">
-          <div class="section-head">
-            <div>
-              <h2>Automation, YouTube, Bump, Temp VC &amp; Tickets</h2>
-              <p class="muted">Configure background watchers, sticky embeds, and instant channel panels.</p>
+        <!-- TAB: Tickets -->
+        <section id="tab-tickets" class="tab-panel">
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Support Tickets</h2>
+                </div>
+                <p class="muted">Private ticket channels with Staff Claim buttons and automatic HTML transcripts on close.</p>
+              </div>
             </div>
+            <button id="btn-save-ticket-cat" class="btn btn-primary">Save Category</button>
           </div>
 
-          <!-- YouTube -->
-          <div class="card">
-            <h3>YouTube Upload Alerts</h3>
+          <div class="panel-card">
             <div class="setting-row">
               <div>
-                <div class="setting-title">YouTube Channel (@handle, URL, or UC ID)</div>
-                <div class="setting-desc" id="yt-current-info">Not configured</div>
+                <div class="setting-title">Ticket Category</div>
+                <div class="setting-desc">Category where new user tickets are opened.</div>
               </div>
-              <input id="yt-input" type="text" placeholder="@handle or https://youtube.com/channel/UC..." />
+              <select id="cfg-ticket-cat"></select>
             </div>
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">Alert Post Channel &amp; Ping Role</div>
-                <div class="setting-desc">Where new upload embeds are posted and which role gets pinged.</div>
-              </div>
-              <div class="inline-pair">
-                <select id="yt-post-ch"></select>
-                <select id="yt-ping-role"></select>
-              </div>
-            </div>
-            <div class="card-actions">
-              <button id="btn-yt-disable" class="btn btn-danger-outline btn-sm">Disable Alerts</button>
-              <button id="btn-yt-save" class="btn btn-primary btn-sm">Save YouTube Config</button>
-            </div>
-          </div>
-
-          <!-- Disboard Bump -->
-          <div class="card">
-            <h3>Disboard Bump Reminder</h3>
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">Bump Reminder Target User ID</div>
-                <div class="setting-desc" id="bump-status-info">Leave empty to ping the server owner when bump is ready.</div>
-              </div>
-              <div class="inline-pair">
-                <input id="bump-user-id" type="text" class="mono" placeholder="Server Owner ID (optional)" />
-                <button id="btn-bump-save" class="btn btn-secondary btn-sm">Save User ID</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Sticky Messages -->
-          <div class="card">
-            <h3>Sticky Bottom Messages</h3>
             <div class="setting-row align-top">
               <div>
-                <div class="setting-title">Add / Update Sticky Message</div>
-                <div class="setting-desc">Automatically stays pinned at the bottom of the chosen channel.</div>
-              </div>
-              <div class="stack-sm full-input-col">
-                <select id="sticky-ch"></select>
-                <input id="sticky-title" type="text" placeholder="Sticky Title" />
-                <textarea id="sticky-body" rows="3" placeholder="Sticky body text..."></textarea>
-                <button id="btn-sticky-set" class="btn btn-primary btn-sm">Set Sticky</button>
-              </div>
-            </div>
-            <div id="sticky-list" class="stack-sm"></div>
-          </div>
-
-          <!-- Temp VC & Ticket Panel -->
-          <div class="card">
-            <h3>Temp VC Hub &amp; Support Ticket Panel</h3>
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">Join-to-Create Temp VC Hub</div>
-                <div class="setting-desc" id="tempvc-info">Not created yet</div>
-              </div>
-              <div class="inline-pair">
-                <select id="tempvc-cat"></select>
-                <button id="btn-tempvc-create" class="btn btn-secondary btn-sm">Create Hub VC</button>
-              </div>
-            </div>
-
-            <div class="setting-row align-top">
-              <div>
-                <div class="setting-title">Post Support Ticket Panel</div>
+                <div class="setting-title">Post Ticket Panel</div>
                 <div class="setting-desc">Sends a persistent "Open Ticket" button embed to the selected channel.</div>
               </div>
               <div class="stack-sm full-input-col">
@@ -414,45 +538,162 @@
           </div>
         </section>
 
+        <!-- TAB: Temp Voice -->
+        <section id="tab-tempvc" class="tab-panel">
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Temp Voice Channels</h2>
+                </div>
+                <p class="muted">Join-to-Create personal voice rooms with Lock, Rename, User Limit, and Kick buttons.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Temp VC Hub Status</div>
+                <div class="setting-desc" id="tempvc-info">Checking hub status...</div>
+              </div>
+              <div class="inline-pair">
+                <select id="tempvc-cat"></select>
+                <button id="btn-tempvc-create" class="btn btn-primary btn-sm">Create Hub VC</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: YouTube & Bump -->
+        <section id="tab-automation" class="tab-panel">
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>YouTube &amp; Bump Alerts</h2>
+                </div>
+                <p class="muted">Automatic RSS YouTube upload notifications and 2-hour Disboard bump cooldown reminders.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>YouTube Upload Alerts</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">YouTube Channel (@handle, URL, or UC ID)</div>
+                <div class="setting-desc" id="yt-current-info">Not configured</div>
+              </div>
+              <input id="yt-input" type="text" placeholder="@handle or https://youtube.com/channel/UC..." />
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Alert Channel &amp; Ping Role</div>
+                <div class="setting-desc">Where upload embeds are posted and which role gets pinged.</div>
+              </div>
+              <div class="inline-pair">
+                <select id="yt-post-ch"></select>
+                <select id="yt-ping-role"></select>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button id="btn-yt-disable" class="btn btn-danger-outline btn-sm">Disable Alerts</button>
+              <button id="btn-yt-save" class="btn btn-primary btn-sm">Save YouTube</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>Disboard Bump Reminder</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">Bump Reminder Target User ID</div>
+                <div class="setting-desc" id="bump-status-info">Leave blank to ping the server owner automatically.</div>
+              </div>
+              <div class="inline-pair">
+                <input id="bump-user-id" type="text" class="mono" placeholder="User ID (optional)" />
+                <button id="btn-bump-save" class="btn btn-primary btn-sm">Save User ID</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Sticky Messages -->
+        <section id="tab-sticky" class="tab-panel">
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Sticky Messages</h2>
+                </div>
+                <p class="muted">Keep an auto-moving pinned embed at the bottom of active channels.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="setting-row align-top">
+              <div>
+                <div class="setting-title">Add / Update Sticky</div>
+                <div class="setting-desc">Moves automatically after new chat messages arrive.</div>
+              </div>
+              <div class="stack-sm full-input-col">
+                <select id="sticky-ch"></select>
+                <input id="sticky-title" type="text" placeholder="Sticky Title" />
+                <textarea id="sticky-body" rows="3" placeholder="Sticky message body..."></textarea>
+                <button id="btn-sticky-set" class="btn btn-primary btn-sm">Set Sticky</button>
+              </div>
+            </div>
+            <div id="sticky-list" class="stack-sm"></div>
+          </div>
+        </section>
+
         <!-- TAB: AI Chat -->
         <section id="tab-ai" class="tab-panel">
-          <div class="section-head">
-            <div>
-              <h2>AI Chat Configuration</h2>
-              <p class="muted">Configure Groq AI availability, allowed channels, and server-specific instructions.</p>
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>AI Chat</h2>
+                  <label class="switch"><input id="ai-enabled" type="checkbox" /><span></span></label>
+                </div>
+                <p class="muted" id="groq-model-info">Groq-powered conversational assistant when tagged or replied to.</p>
+              </div>
             </div>
             <button id="btn-save-ai" class="btn btn-primary">Save AI Settings</button>
           </div>
 
-          <div class="card">
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">AI Chat Enabled</div>
-                <div class="setting-desc" id="groq-model-info">Replies when mentioned or replied to.</div>
-              </div>
-              <label class="switch"><input id="ai-enabled" type="checkbox" /><span></span></label>
-            </div>
-
+          <div class="panel-card">
             <div class="setting-row align-top">
               <div>
                 <div class="setting-title">Allowed AI Channels</div>
-                <div class="setting-desc">Select specific channels, or leave all unchecked to allow replies in any channel when tagged.</div>
+                <div class="setting-desc">Select specific channels, or leave empty so the bot replies anywhere when mentioned.</div>
               </div>
               <div id="ai-channels-picker" class="chip-grid"></div>
             </div>
-
             <div class="setting-row align-top">
               <div>
-                <div class="setting-title">Server Custom Instructions</div>
-                <div class="setting-desc">Optional context (games, rules, channels) appended to the AI prompt for this server.</div>
+                <div class="setting-title">Custom Server Context</div>
+                <div class="setting-desc">Server rules, games, or channel hints added to the AI's system prompt.</div>
               </div>
-              <textarea id="ai-custom-prompt" class="full-input-col" rows="4" maxlength="1200" placeholder="e.g. This is a Valorant & Free Fire community. Direct tournament queries to #scrims."></textarea>
+              <textarea id="ai-custom-prompt" class="full-input-col" rows="4" maxlength="1200" placeholder="Describe your server topics, rules, or helpful channels..."></textarea>
             </div>
-
             <div class="setting-row align-top">
               <div>
-                <div class="setting-title">Test AI Live</div>
-                <div class="setting-desc">Send a test prompt through the live Groq fallback pipeline.</div>
+                <div class="setting-title">Live AI Test</div>
+                <div class="setting-desc">Send a prompt directly through the configured Groq pipeline.</div>
               </div>
               <div class="stack-sm full-input-col">
                 <div class="inline-pair">
@@ -465,37 +706,71 @@
           </div>
         </section>
 
-        <!-- TAB: Publish & Logs -->
+        <!-- TAB: Messages & Embeds -->
         <section id="tab-publish" class="tab-panel">
-          <div class="section-head">
-            <div>
-              <h2>Publish Embed &amp; Live Activity</h2>
-              <p class="muted">Send announcements directly from the dashboard and inspect recent bot events.</p>
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Messages &amp; Embeds</h2>
+                </div>
+                <p class="muted">Publish styled crimson announcements and download/link button posts to any channel.</p>
+              </div>
             </div>
           </div>
 
-          <div class="card">
-            <h3>Post Custom Embed / Announcement</h3>
+          <div class="panel-card">
             <div class="stack-sm">
               <div class="inline-pair">
                 <select id="pub-ch"></select>
                 <input id="pub-title" type="text" placeholder="Embed Title" />
               </div>
-              <textarea id="pub-desc" rows="4" placeholder="Announcement / post description..."></textarea>
+              <textarea id="pub-desc" rows="5" placeholder="Announcement / post body..."></textarea>
               <div class="inline-pair">
-                <input id="pub-btn-label" type="text" placeholder="Optional Button Text" />
+                <input id="pub-btn-label" type="text" placeholder="Optional Link Button Label" />
                 <input id="pub-btn-url" type="url" placeholder="https://... (Optional Button URL)" />
-                <button id="btn-pub-send" class="btn btn-primary">Send Post</button>
+                <button id="btn-pub-send" class="btn btn-primary">Send Message</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Activity Logs -->
+        <section id="tab-activity" class="tab-panel">
+          <div class="module-hero">
+            <div class="module-hero-left">
+              <div class="module-icon-lg">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              </div>
+              <div>
+                <div class="title-with-toggle">
+                  <h2>Activity Feed</h2>
+                </div>
+                <p class="muted">Live in-memory feed of moderation actions, security events, and dashboard edits.</p>
               </div>
             </div>
           </div>
 
-          <div class="card">
-            <h3>Recent Activity Feed</h3>
+          <div class="panel-card">
             <div id="activity-log-list" class="log-feed"></div>
           </div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <!-- Ctrl+K Command Palette Modal -->
+  <div id="search-modal" class="modal-backdrop hidden">
+    <div class="search-modal">
+      <div class="search-modal-head">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search-modal-input" type="text" placeholder="Jump to any setting, module, or action..." autocomplete="off" />
+        <kbd>Esc</kbd>
+      </div>
+      <div id="search-modal-results" class="search-results"></div>
     </div>
   </div>
 

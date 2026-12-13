@@ -11,7 +11,9 @@ from discord.ext import commands, tasks
 
 from .config import (
     BRAND_COLOR,
+    GUILD_ID,
     STICKY_STATE_PATH,
+    YT_CHANNEL_ID,
     YT_STATE_PATH,
     get_guild_config,
     is_staff_member,
@@ -44,7 +46,12 @@ def load_all_yt_states() -> dict[str, dict]:
 
 
 def get_guild_yt_state(guild_id: int) -> dict | None:
-    return load_all_yt_states().get(str(guild_id))
+    state = load_all_yt_states().get(str(guild_id))
+    if state:
+        return state
+    if YT_CHANNEL_ID and (not GUILD_ID or guild_id == GUILD_ID):
+        return {"yt_channel_id": YT_CHANNEL_ID, "last_video_id": ""}
+    return None
 
 
 def save_guild_yt_state(guild_id: int, state: dict) -> None:
@@ -168,6 +175,11 @@ def create_yt_watcher_loop(bot: discord.Client):
     @tasks.loop(minutes=3)
     async def yt_watcher_loop():
         all_states = load_all_yt_states()
+        if not all_states and YT_CHANNEL_ID:
+            target_guild = bot.get_guild(GUILD_ID) if GUILD_ID else (bot.guilds[0] if len(bot.guilds) == 1 else None)
+            if target_guild:
+                all_states[str(target_guild.id)] = {"yt_channel_id": YT_CHANNEL_ID, "last_video_id": ""}
+                save_guild_yt_state(target_guild.id, all_states[str(target_guild.id)])
         if not all_states:
             return
 

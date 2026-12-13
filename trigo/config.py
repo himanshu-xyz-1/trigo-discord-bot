@@ -287,6 +287,69 @@ def resolve_text_channel(
     return None
 
 
+def resolve_effective_guild_config(guild: discord.Guild) -> dict:
+    """Resolve guild config with live Discord channel, category, and role auto-detection."""
+    cfg = get_guild_config(guild.id)
+
+    log_ch = resolve_text_channel(guild, "log_channel_id", DEFAULT_LOG_CHANNEL_NAMES)
+    chat_ch = resolve_text_channel(guild, "chat_log_channel_id", DEFAULT_CHAT_LOG_CHANNEL_NAMES)
+    wel_ch = resolve_text_channel(guild, "welcome_channel_id", ("welcome", "greetings", "spawn", "general"))
+    yt_ch = resolve_text_channel(guild, "yt_post_channel_id", ("yt-uploads", "youtube", "uploads"))
+
+    if log_ch:
+        cfg["log_channel_id"] = log_ch.id
+    if chat_ch:
+        cfg["chat_log_channel_id"] = chat_ch.id
+    if wel_ch:
+        cfg["welcome_channel_id"] = wel_ch.id
+    if yt_ch:
+        cfg["yt_post_channel_id"] = yt_ch.id
+
+    # Ticket category auto-detection
+    if not cfg.get("ticket_category_id"):
+        tcat = discord.utils.find(
+            lambda c: any(w in c.name.lower() for w in ("ticket", "support", "help")),
+            guild.categories,
+        )
+        if tcat:
+            cfg["ticket_category_id"] = tcat.id
+
+    # Temp VC category auto-detection
+    if not cfg.get("tempvc_category_id"):
+        hub = next((vc for vc in guild.voice_channels if "create vc" in vc.name.lower()), None)
+        if hub and hub.category:
+            cfg["tempvc_category_id"] = hub.category.id
+        else:
+            vcat = discord.utils.find(lambda c: "voice" in c.name.lower(), guild.categories)
+            if vcat:
+                cfg["tempvc_category_id"] = vcat.id
+
+    # YouTube ping role auto-detection
+    if not cfg.get("yt_ping_role_id"):
+        yt_role = discord.utils.find(lambda r: r.name.lower() == "yt-ping", guild.roles)
+        if yt_role:
+            cfg["yt_ping_role_id"] = yt_role.id
+
+    # Combine explicit staff_role_ids with roles that already hold staff permissions
+    effective_staff = {int(rid) for rid in cfg.get("staff_role_ids", [])}
+    for role in guild.roles:
+        if role.is_default() or role.managed:
+            continue
+        p = role.permissions
+        if p.administrator or p.manage_messages or p.manage_guild:
+            effective_staff.add(role.id)
+    cfg["staff_role_ids"] = sorted(effective_staff)
+
+    # Bump notify user fallback
+    if not cfg.get("bump_notify_user_id"):
+        if BUMP_NOTIFY_USER_ID and (not GUILD_ID or guild.id == GUILD_ID):
+            cfg["bump_notify_user_id"] = BUMP_NOTIFY_USER_ID
+        elif guild.owner_id:
+            cfg["bump_notify_user_id"] = guild.owner_id
+
+    return cfg
+
+
 def is_ignored_log_channel(channel: discord.abc.GuildChannel | None) -> bool:
     """Return True if message delete/edit logging should ignore this channel."""
     if channel is None:

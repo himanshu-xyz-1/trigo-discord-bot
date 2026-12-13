@@ -96,7 +96,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
                     print(f"[Join] Failed assigning welcome role in {guild.name}: {e}")
 
         if not quarantined and cfg.get("welcome_enabled", True):
-            welcome_ch = resolve_text_channel(guild, "welcome_channel_id", ("welcome", "general"))
+            welcome_ch = resolve_text_channel(guild, "welcome_channel_id", ("welcome", "greetings", "spawn", "general"))
             if welcome_ch:
                 rules_ch = discord.utils.find(lambda c: c.name.lower() == "rules", guild.text_channels)
                 embed = discord.Embed(

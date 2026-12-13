@@ -354,10 +354,10 @@ function renderGuildSections(state) {
   populateSelect($("pub-ch"), guild.channels, "Select target channel...", "id", (c) => `#${c.name}`);
 }
 
-async function runHealthCheck() {
+async function runHealthCheck(silent = false) {
   if (!selectedGuildId) return;
   const box = $("needs-you-box");
-  box.innerHTML = `<div class="muted">Running live diagnostics...</div>`;
+  if (!silent) box.innerHTML = `<div class="muted">Running live diagnostics...</div>`;
   try {
     const r = await api(`/api/guild/${selectedGuildId}/healthcheck`, { method: "POST" });
     box.innerHTML = "";
@@ -373,10 +373,10 @@ async function runHealthCheck() {
       el.querySelector(".health-field-val").textContent = f.value;
       box.appendChild(el);
     }
-    showToast("Health check complete");
+    if (!silent) showToast("Health check complete");
   } catch (err) {
     box.innerHTML = `<div class="error-text">${err.message}</div>`;
-    showToast(err.message, false);
+    if (!silent) showToast(err.message, false);
   }
 }
 
@@ -428,7 +428,7 @@ function renderSearchResults(query) {
   }
 }
 
-async function loadState() {
+async function loadState(autoHealth = false) {
   const qs = selectedGuildId ? `?guild_id=${encodeURIComponent(selectedGuildId)}` : "";
   appState = await api(`/api/state${qs}`);
 
@@ -448,6 +448,9 @@ async function loadState() {
   $("login-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
   renderGuildSections(appState);
+  if (autoHealth && selectedGuildId) {
+    runHealthCheck(true);
+  }
 }
 
 async function init() {
@@ -483,7 +486,7 @@ async function init() {
         body: JSON.stringify({ password: $("login-password").value }),
       });
       $("login-password").value = "";
-      await loadState();
+      await loadState(true);
     } catch (err) {
       $("login-error").textContent = err.message;
     }
@@ -491,10 +494,10 @@ async function init() {
 
   $("guild-select").addEventListener("change", async (e) => {
     selectedGuildId = e.target.value;
-    await loadState();
+    await loadState(true);
   });
 
-  $("btn-refresh").addEventListener("click", () => loadState().then(() => showToast("Refreshed")));
+  $("btn-refresh").addEventListener("click", () => loadState(true).then(() => showToast("Refreshed")));
   $("btn-logout").addEventListener("click", async () => {
     await api("/api/logout", { method: "POST" });
     showLogin(appState?.bot?.display_name || "Revo", appState?.bot?.avatar_url || "", false);
@@ -511,10 +514,10 @@ async function init() {
 
   $("btn-top-health").addEventListener("click", () => {
     switchTab("overview");
-    runHealthCheck();
+    runHealthCheck(false);
   });
-  $("btn-run-health").addEventListener("click", runHealthCheck);
-  $("btn-refresh-health-card").addEventListener("click", runHealthCheck);
+  $("btn-run-health").addEventListener("click", () => runHealthCheck(false));
+  $("btn-refresh-health-card").addEventListener("click", () => runHealthCheck(false));
 
   $("btn-save-identity").addEventListener("click", async () => {
     try {
@@ -770,7 +773,7 @@ async function init() {
   try {
     const auth = await api("/api/auth/status");
     if (auth.authenticated) {
-      await loadState();
+      await loadState(true);
     } else {
       showLogin(auth.bot_name, auth.avatar_url, auth.oauth_enabled);
     }

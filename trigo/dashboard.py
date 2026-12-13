@@ -51,6 +51,7 @@ from .config import (
     push_activity_log,
     remove_whitelist_role,
     reset_guild_config,
+    resolve_effective_guild_config,
     save_json_dict,
     update_bot_settings,
     update_guild_config,
@@ -135,7 +136,7 @@ def _serialize_guild_config(cfg: dict) -> dict:
 
 
 def _serialize_guild_state(bot: commands.Bot, guild: discord.Guild) -> dict:
-    cfg = get_guild_config(guild.id)
+    cfg = resolve_effective_guild_config(guild)
     yt_state = get_guild_yt_state(guild.id) or {}
     bump_state = load_bump_state(guild.id)
     stickies_raw = load_json_dict(STICKY_STATE_PATH)

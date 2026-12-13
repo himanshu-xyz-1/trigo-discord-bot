@@ -23,7 +23,7 @@ async def _probe_groq_api() -> tuple[str, str]:
         return "WARN", "GROQ_API_KEY missing (AI Chat off; Owner Shield uses regex fallback)"
 
     timeout = aiohttp.ClientTimeout(total=6)
-    headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "User-Agent": "TrigoHealthCheck/1.0"}
+    headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "User-Agent": "RevoHealthCheck/1.0"}
     try:
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.get("https://api.groq.com/openai/v1/models", headers=headers) as resp:
@@ -228,5 +228,5 @@ async def run_guild_healthcheck(bot: discord.Client, guild: discord.Guild) -> di
         embed.add_field(name=f"Failures ({len(failures)})", value=_format_list(failures, "None"), inline=False)
     if fixes:
         embed.add_field(name="Recommended Fixes", value=_format_list(fixes, "None"), inline=False)
-    embed.set_footer(text=f"Trigo Self-Check • {len(bot.guilds)} server(s)")
+    embed.set_footer(text=f"Revo Self-Check • {len(bot.guilds)} server(s)")
     return embed

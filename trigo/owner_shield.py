@@ -101,7 +101,7 @@ async def classify_abuse_targeting_owner(norm_text: str, owner_label: str = "Ser
     headers = {
         "Authorization": f"Bearer {GROQ_API_KEY}",
         "Content-Type": "application/json",
-        "User-Agent": "TrigoShield/1.0",
+        "User-Agent": "RevoShield/1.0",
     }
     messages = [
         {"role": "system", "content": _build_classifier_prompt(owner_label)},

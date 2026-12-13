@@ -12,11 +12,14 @@ from .config import (
     DEFAULT_CHAT_LOG_CHANNEL_NAMES,
     DISBOARD_BOT_ID,
     GUILD_ID,
+    apply_bot_presence,
     get_guild_config,
     is_ignored_log_channel,
+    push_activity_log,
     resolve_text_channel,
     send_mod_log,
 )
+from .dashboard import start_dashboard_server
 from .moderation import handle_automod
 from .owner_shield import handle_owner_abuse_shield
 from .security import handle_join_raid_check, record_destructive_audit_action
@@ -256,7 +259,13 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
 
     @bot.event
     async def on_ready():
-        print(f"Trigo Core Bot online as: {bot.user} (ID: {bot.user.id}) across {len(bot.guilds)} server(s)")
+        print(f"Revo Core Bot online as: {bot.user} (ID: {bot.user.id}) across {len(bot.guilds)} server(s)")
+        try:
+            app_info = await bot.application_info()
+            bot._owner_id = app_info.owner.id if app_info and app_info.owner else 0
+        except Exception:
+            bot._owner_id = 0
+
         bot.add_view(SpawnRoleView())
         bot.add_view(TicketView())
         bot.add_view(CloseTicketView())
@@ -276,6 +285,8 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
             except Exception as e:
                 print(f"Error starting {loop_name} loop: {e}")
 
+        await start_dashboard_server(bot)
+
         # Clear any legacy guild-scoped commands if GUILD_ID was previously set, then sync globally
         try:
             if GUILD_ID:
@@ -287,7 +298,6 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
         except Exception as e:
             print(f"Error syncing slash commands: {e}")
 
-        guild_label = "1 server" if len(bot.guilds) == 1 else f"{len(bot.guilds)} servers"
-        activity = discord.Activity(type=discord.ActivityType.watching, name=f"{guild_label} | /help")
-        await bot.change_presence(status=discord.Status.online, activity=activity)
+        await apply_bot_presence(bot)
+        push_activity_log("system", "Bot", f"Revo online across {len(bot.guilds)} server(s)")
         print("Bot fully ready.")

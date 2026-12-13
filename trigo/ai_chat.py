@@ -59,7 +59,7 @@ async def generate_ai_reply(
     headers = {
         "Authorization": f"Bearer {GROQ_API_KEY}",
         "Content-Type": "application/json",
-        "User-Agent": "TrigoDiscordBot/1.0",
+        "User-Agent": "RevoDiscordBot/1.0",
     }
     timeout = aiohttp.ClientTimeout(total=15)
 
@@ -132,7 +132,7 @@ async def handle_ai_chat(bot: discord.Client, message: discord.Message) -> None:
     AI_USER_COOLDOWN[user_key] = now
     AI_CHANNEL_COOLDOWN[message.channel.id] = now
 
-    bot_name = bot.user.display_name if bot.user else "Trigo"
+    bot_name = bot.user.display_name if bot.user else "Revo"
     system_prompt = build_ai_system_prompt(bot_name, message.guild.name, cfg.get("ai_custom_prompt", ""))
 
     try:

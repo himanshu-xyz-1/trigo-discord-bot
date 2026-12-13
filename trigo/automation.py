@@ -127,7 +127,7 @@ async def fetch_latest_youtube_video(channel_id: str) -> dict | None:
     timeout = aiohttp.ClientTimeout(total=12)
     try:
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(feed_url, headers={"User-Agent": "TrigoBot/1.0"}) as resp:
+            async with session.get(feed_url, headers={"User-Agent": "RevoBot/1.0"}) as resp:
                 if resp.status != 200:
                     return None
                 return parse_youtube_feed_xml(await resp.text())

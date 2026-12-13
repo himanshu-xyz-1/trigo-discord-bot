@@ -1,1 +1,1 @@
-"""Trigo Core Discord Bot package."""
+"""Revo Core Discord Bot package."""

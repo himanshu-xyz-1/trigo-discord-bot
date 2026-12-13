@@ -1,9 +1,11 @@
-"""Configuration loader, unified JSON persistence, and per-guild settings for Trigo."""
+"""Configuration loader, unified JSON persistence, and per-guild settings for Revo."""
 
+from collections import deque
 import datetime
 import json
 import os
 import re
+import secrets
 import discord
 
 
@@ -45,9 +47,21 @@ BOT_CMDS_CH_ID: int = int(os.getenv("BOT_CMDS_CH_ID", "0") or "0")
 BUMP_NOTIFY_USER_ID: int = int(os.getenv("BUMP_NOTIFY_USER_ID", "0") or "0")
 YT_CHANNEL_ID: str = os.getenv("YT_CHANNEL_ID", "").strip()
 
+# Dashboard & Owner Configuration
+OWNER_ID: int = int(os.getenv("OWNER_ID", "0") or "0")
+DASHBOARD_ENABLED: bool = os.getenv("DASHBOARD_ENABLED", "true").strip().lower() not in ("0", "false", "no")
+DASHBOARD_HOST: str = os.getenv("DASHBOARD_HOST", "0.0.0.0").strip()
+DASHBOARD_PORT: int = int(os.getenv("DASHBOARD_PORT") or os.getenv("SERVER_PORT") or os.getenv("PORT") or "8080")
+DASHBOARD_URL: str = os.getenv("DASHBOARD_URL", "").strip()
+DASHBOARD_PASSWORD: str = os.getenv("DASHBOARD_PASSWORD", "").strip()
+DISCORD_CLIENT_ID: str = os.getenv("DISCORD_CLIENT_ID", "").strip()
+DISCORD_CLIENT_SECRET: str = os.getenv("DISCORD_CLIENT_SECRET", "").strip()
+OAUTH_REDIRECT_URI: str = os.getenv("OAUTH_REDIRECT_URI", "").strip()
+
 DISBOARD_BOT_ID = 302050872383242240
 BRAND_COLOR = discord.Color.from_rgb(180, 20, 30)
 
+BOT_SETTINGS_PATH = os.path.join(DATA_DIR, "bot_settings.json")
 GUILD_CONFIGS_PATH = os.path.join(DATA_DIR, "guild_configs.json")
 BUMP_STATE_PATH = os.path.join(DATA_DIR, "bump_state.json")
 YT_STATE_PATH = os.path.join(DATA_DIR, "yt_state.json")
@@ -126,6 +140,94 @@ def save_json_dict(path: str, data: dict) -> None:
             json.dump(data, f, indent=2)
     except Exception as e:
         print(f"[Config] Failed saving {path}: {e}")
+
+
+RECENT_ACTIVITY_LOGS: deque[dict] = deque(maxlen=120)
+
+DEFAULT_BOT_SETTINGS: dict = {
+    "status": "online",
+    "activity_type": "watching",
+    "activity_text": "",
+    "dashboard_secret": "",
+    "auto_password": "",
+}
+
+
+def push_activity_log(category: str, guild_name: str, message: str) -> None:
+    """Record a recent event for the dashboard live activity feed."""
+    RECENT_ACTIVITY_LOGS.appendleft(
+        {
+            "ts": datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S UTC"),
+            "category": category,
+            "guild": guild_name,
+            "message": message[:240],
+        }
+    )
+
+
+def get_bot_settings() -> dict:
+    """Load global bot identity/presence/dashboard settings with defaults."""
+    stored = load_json_dict(BOT_SETTINGS_PATH)
+    merged = dict(DEFAULT_BOT_SETTINGS)
+    for k, v in stored.items():
+        if k in merged:
+            merged[k] = v
+    return merged
+
+
+def update_bot_settings(**updates) -> dict:
+    """Update and persist global bot settings."""
+    current = get_bot_settings()
+    for field, value in updates.items():
+        if field in DEFAULT_BOT_SETTINGS:
+            current[field] = value
+    save_json_dict(BOT_SETTINGS_PATH, current)
+    return current
+
+
+def get_dashboard_auth_secrets() -> tuple[str, str]:
+    """Return (signing_secret, active_password), auto-generating if unset."""
+    settings = get_bot_settings()
+    changed = False
+    if not settings.get("dashboard_secret"):
+        settings["dashboard_secret"] = secrets.token_hex(32)
+        changed = True
+    if not DASHBOARD_PASSWORD and not settings.get("auto_password"):
+        settings["auto_password"] = secrets.token_urlsafe(12)
+        changed = True
+    if changed:
+        save_json_dict(BOT_SETTINGS_PATH, settings)
+    password = DASHBOARD_PASSWORD or settings["auto_password"]
+    return settings["dashboard_secret"], password
+
+
+_STATUS_MAP = {
+    "online": discord.Status.online,
+    "idle": discord.Status.idle,
+    "dnd": discord.Status.dnd,
+    "invisible": discord.Status.invisible,
+}
+
+_ACTIVITY_MAP = {
+    "watching": discord.ActivityType.watching,
+    "playing": discord.ActivityType.playing,
+    "listening": discord.ActivityType.listening,
+    "competing": discord.ActivityType.competing,
+}
+
+
+async def apply_bot_presence(bot: discord.Client) -> None:
+    """Apply saved status and activity presence to the Discord bot."""
+    settings = get_bot_settings()
+    status = _STATUS_MAP.get(str(settings.get("status", "online")).lower(), discord.Status.online)
+    act_type = _ACTIVITY_MAP.get(str(settings.get("activity_type", "watching")).lower(), discord.ActivityType.watching)
+    custom_text = str(settings.get("activity_text", "") or "").strip()
+    if not custom_text:
+        guild_count = len(bot.guilds)
+        guild_label = "1 server" if guild_count == 1 else f"{guild_count} servers"
+        custom_text = f"{guild_label} | /help"
+    activity = discord.Activity(type=act_type, name=custom_text[:128])
+    await bot.change_presence(status=status, activity=activity)
 
 
 def get_guild_config(guild_id: int) -> dict:
@@ -209,6 +311,7 @@ async def send_mod_log(
     """Send a standardized embed to the guild's configured moderation log channel."""
     if guild is None:
         return
+    push_activity_log("modlog", guild.name, f"{title}: {description.splitlines()[0][:140]}")
     log_ch = resolve_text_channel(guild, "log_channel_id", DEFAULT_LOG_CHANNEL_NAMES)
     if not log_ch:
         return

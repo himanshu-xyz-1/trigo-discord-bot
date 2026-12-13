@@ -9,10 +9,15 @@ from .automation import get_guild_yt_state
 from .bump import load_bump_state
 from .config import (
     BRAND_COLOR,
+    DASHBOARD_ENABLED,
+    DASHBOARD_PORT,
+    DASHBOARD_URL,
     DEFAULT_CHAT_LOG_CHANNEL_NAMES,
     DEFAULT_LOG_CHANNEL_NAMES,
     GROQ_API_KEY,
     GROQ_MODELS,
+    OWNER_ID,
+    get_dashboard_auth_secrets,
     get_guild_config,
     get_whitelist_role_ids,
     is_staff_member,
@@ -134,7 +139,7 @@ def register_utility_commands(bot: commands.Bot) -> None:
         await target.send(embed=embed, view=TicketView())
         await interaction.response.send_message(f"✅ Ticket panel posted in {target.mention}!", ephemeral=True)
 
-    @bot.tree.command(name="status", description="Check Trigo bot health, latency, uptime, and server modules")
+    @bot.tree.command(name="status", description="Check Revo bot health, latency, uptime, and server modules")
     @app_commands.guild_only()
     async def slash_status(interaction: discord.Interaction):
         guild = interaction.guild
@@ -149,7 +154,7 @@ def register_utility_commands(bot: commands.Bot) -> None:
         raid_active = is_raid_mode_active(guild.id)
 
         embed = discord.Embed(
-            title="🟢 Trigo Core — System Status",
+            title="🟢 Revo Core — System Status",
             description=(
                 f"• **Gateway Ping:** `{latency_ms} ms`\n"
                 f"• **Uptime:** `{hrs}h {mins}m {secs}s`\n"
@@ -161,17 +166,17 @@ def register_utility_commands(bot: commands.Bot) -> None:
             ),
             color=BRAND_COLOR,
         )
-        embed.set_footer(text=f"{guild.name} • Trigo Core Diagnostics")
+        embed.set_footer(text=f"{guild.name} • Revo Core Diagnostics")
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     setup_group = app_commands.Group(
         name="setup",
-        description="Configure Trigo channels, roles, modules, and AI for this server",
+        description="Configure Revo channels, roles, modules, and AI for this server",
         default_permissions=discord.Permissions(manage_guild=True),
         guild_only=True,
     )
 
-    @setup_group.command(name="view", description="Inspect current Trigo configuration for this server")
+    @setup_group.command(name="view", description="Inspect current Revo configuration for this server")
     async def setup_view(interaction: discord.Interaction):
         if not is_staff_member(interaction.user, include_manage_guild=True):
             await interaction.response.send_message("❌ Only staff can inspect server setup.", ephemeral=True)
@@ -191,7 +196,7 @@ def register_utility_commands(bot: commands.Bot) -> None:
         welcome_role_txt = f"<@&{cfg['welcome_role_id']}>" if cfg.get("welcome_role_id") else "Disabled"
 
         embed = discord.Embed(
-            title=f"⚙️ Trigo Setup — {guild.name}",
+            title=f"⚙️ Revo Setup — {guild.name}",
             description=(
                 f"**Channels:**\n"
                 f"• Mod Logs: {log_ch.mention if log_ch else 'Not set (create `#logs` or set via `/setup channels`)'}\n"
@@ -249,8 +254,8 @@ def register_utility_commands(bot: commands.Bot) -> None:
 
     @setup_group.command(name="roles", description="Add/remove staff roles or set the join auto-role")
     @app_commands.describe(
-        add_staff_role="Grant Trigo staff privileges to a role",
-        remove_staff_role="Revoke Trigo staff privileges from a role",
+        add_staff_role="Grant Revo staff privileges to a role",
+        remove_staff_role="Revoke Revo staff privileges from a role",
         welcome_role="Role automatically given to new members",
         clear_welcome_role="Set True to disable join auto-role",
     )
@@ -361,15 +366,44 @@ def register_utility_commands(bot: commands.Bot) -> None:
         update_guild_config(interaction.guild.id, **updates)
         await interaction.response.send_message("✅ Updated AI configuration for this server. Run `/setup view` to verify.", ephemeral=True)
 
-    @setup_group.command(name="reset", description="Reset all Trigo settings for this server back to defaults")
+    @setup_group.command(name="reset", description="Reset all Revo settings for this server back to defaults")
     async def setup_reset(interaction: discord.Interaction):
         if not is_staff_member(interaction.user, include_manage_guild=True):
             await interaction.response.send_message("❌ Only staff can reset setup.", ephemeral=True)
             return
         reset_guild_config(interaction.guild.id)
-        await interaction.response.send_message("♻️ Reset all Trigo settings for this server to defaults.", ephemeral=True)
+        await interaction.response.send_message("♻️ Reset all Revo settings for this server to defaults.", ephemeral=True)
 
     bot.tree.add_command(setup_group)
+
+    @bot.tree.command(name="dashboard", description="Get the Owner-only Revo Web Dashboard URL and access key")
+    async def slash_dashboard(interaction: discord.Interaction):
+        owner_id = OWNER_ID or getattr(bot, "_owner_id", 0) or (interaction.guild.owner_id if interaction.guild else 0)
+        if interaction.user.id != owner_id:
+            await interaction.response.send_message("❌ Only the bot owner can access the Revo Dashboard.", ephemeral=True)
+            return
+
+        if not DASHBOARD_ENABLED:
+            await interaction.response.send_message("ℹ️ Web dashboard is disabled (`DASHBOARD_ENABLED=false`).", ephemeral=True)
+            return
+
+        _, password = get_dashboard_auth_secrets()
+        bound_port = getattr(bot, "_dashboard_port", None)
+        url = DASHBOARD_URL or (f"http://127.0.0.1:{bound_port or DASHBOARD_PORT}")
+        err = getattr(bot, "_dashboard_error", None)
+        status_txt = f"🟢 Listening on port `{bound_port}`" if bound_port else (f"🔴 Failed binding port `{DASHBOARD_PORT}`: `{err}`" if err else "⏳ Starting...")
+
+        embed = discord.Embed(
+            title="🎛️ Revo Owner Dashboard",
+            description=(
+                f"• **Status:** {status_txt}\n"
+                f"• **URL:** {url}\n"
+                f"• **Access Password:** ||`{password}`||\n\n"
+                "Keep this password private. Set `DASHBOARD_URL` / `DASHBOARD_PASSWORD` or Discord OAuth2 vars in `.env` for custom domain hosting."
+            ),
+            color=BRAND_COLOR,
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
     health_group = app_commands.Group(
         name="health",
@@ -390,10 +424,10 @@ def register_utility_commands(bot: commands.Bot) -> None:
 
     bot.tree.add_command(health_group)
 
-    @bot.tree.command(name="help", description="Show all Trigo bot features and commands")
+    @bot.tree.command(name="help", description="Show all Revo bot features and commands")
     async def slash_help(interaction: discord.Interaction):
         embed = discord.Embed(
-            title="Trigo Core — Features & Commands",
+            title="Revo Core — Features & Commands",
             description=(
                 "Multi-server security, moderation, automation, and AI suite.\n\n"
                 "**Server Setup (Admin/Staff):**\n"

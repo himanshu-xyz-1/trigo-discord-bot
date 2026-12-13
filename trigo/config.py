@@ -106,11 +106,11 @@ DEFAULT_GUILD_CONFIG: dict = {
     "welcome_mode": "embed",
     "welcome_content": "Welcome {user}!",
     "welcome_title": "👋 Welcome to {server}, {username}!",
-    "welcome_description": "Hey {user}, welcome to **{server}**!\nYou are member **#{member_count}**.",
-    "welcome_color": "#B4141E",
+    "welcome_description": "Hey {user}, welcome to **{server}**!\nYou are our **#{member_count}** member! 🎉\n\nEnjoy your stay and have fun gaming!",
+    "welcome_color": "#F1C40F",
     "welcome_show_pfp": True,
     "welcome_image_url": "",
-    "welcome_footer": "{server} • Member #{member_count}",
+    "welcome_footer": "User ID: {user_id}",
     "welcome_dm_enabled": False,
     "welcome_dm_message": "Welcome to **{server}**, {username}! Have a great time.",
     "goodbye_enabled": False,
@@ -138,6 +138,7 @@ def format_member_template(template: str, member: discord.abc.User, guild: disco
     replacements = {
         "{user}": getattr(member, "mention", f"@{member.display_name}"),
         "{username}": getattr(member, "display_name", str(member)),
+        "{user_id}": str(getattr(member, "id", 0)),
         "{tag}": str(member),
         "{server}": guild.name,
         "{member_count}": str(guild.member_count or 0),
@@ -367,6 +368,10 @@ def resolve_text_channel(
 
 def resolve_effective_guild_config(guild: discord.Guild) -> dict:
     """Resolve guild config with live Discord channel, category, and role auto-detection."""
+    all_cfgs = load_json_dict(GUILD_CONFIGS_PATH)
+    stored = all_cfgs.get(str(guild.id), {})
+    if not isinstance(stored, dict):
+        stored = {}
     cfg = get_guild_config(guild.id)
 
     log_ch = resolve_text_channel(guild, "log_channel_id", DEFAULT_LOG_CHANNEL_NAMES)
@@ -382,6 +387,27 @@ def resolve_effective_guild_config(guild: discord.Guild) -> dict:
         cfg["welcome_channel_id"] = wel_ch.id
     if yt_ch:
         cfg["yt_post_channel_id"] = yt_ch.id
+
+    # Auto-build rich Get Started welcome body from existing channels unless customized
+    if "welcome_description" not in stored:
+        rules_ch = discord.utils.find(lambda c: c.name.lower() == "rules", guild.text_channels)
+        roles_ch = discord.utils.find(
+            lambda c: c.name.lower() in ("self-roles", "spawns", "roles"),
+            guild.text_channels,
+        )
+        general_ch = discord.utils.find(lambda c: c.name.lower() == "general", guild.text_channels)
+        bullets = []
+        if rules_ch:
+            bullets.append(f"• Read server rules in <#{rules_ch.id}>")
+        if roles_ch:
+            bullets.append(f"• Select your game, platform & ping roles in <#{roles_ch.id}>")
+        if general_ch:
+            bullets.append(f"• Jump into <#{general_ch.id}> and say hello!")
+        desc = "Hey {user}, welcome to **{server}**!\nYou are our **#{member_count}** member! 🎉"
+        if bullets:
+            desc += "\n\n**Get Started:**\n" + "\n".join(bullets)
+        desc += "\n\nEnjoy your stay and have fun gaming!"
+        cfg["welcome_description"] = desc
 
     # Ticket category auto-detection
     if not cfg.get("ticket_category_id"):

@@ -243,8 +243,8 @@ function renderGuildSections(state) {
   $("cfg-welcome-role").value = cfg.welcome_role_id || "";
 
   $("wel-mode").value = cfg.welcome_mode || "embed";
-  $("wel-color").value = cfg.welcome_color || "#B4141E";
-  $("wel-color-hex").value = cfg.welcome_color || "#B4141E";
+  $("wel-color").value = cfg.welcome_color || "#F1C40F";
+  $("wel-color-hex").value = cfg.welcome_color || "#F1C40F";
   $("wel-show-pfp").checked = cfg.welcome_show_pfp !== false;
   $("wel-image-url").value = cfg.welcome_image_url || "";
   $("wel-content").value = cfg.welcome_content ?? "Welcome {user}!";
@@ -374,12 +374,26 @@ function renderGuildSections(state) {
 function formatPreviewTokens(raw) {
   const guildName = appState?.guild?.name || "Archons~";
   const count = String(appState?.guild?.member_count || 42);
+  const ownerId = appState?.bot?.owner_id || "1505523003163676816";
   return String(raw || "")
     .replaceAll("{user}", "@RevoMember")
     .replaceAll("{username}", "RevoMember")
+    .replaceAll("{user_id}", ownerId)
     .replaceAll("{tag}", "RevoMember")
     .replaceAll("{server}", guildName)
     .replaceAll("{member_count}", count);
+}
+
+function renderDiscordRichText(raw) {
+  const escaped = String(raw || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+  const chMap = new Map((appState?.guild?.channels || []).map((c) => [c.id, c.name]));
+  return escaped
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/&lt;#(\d+)&gt;/g, (_, cid) => `<span class="discord-mention"># ${chMap.get(cid) || "channel"}</span>`)
+    .replace(/@RevoMember\b/g, `<span class="discord-mention">@RevoMember</span>`);
 }
 
 function updateWelcomePreview() {
@@ -392,7 +406,7 @@ function updateWelcomePreview() {
   }
 
   const mode = $("wel-mode").value || "embed";
-  const color = $("wel-color").value || "#B4141E";
+  const color = $("wel-color").value || "#F1C40F";
   const content = formatPreviewTokens($("wel-content").value);
   const title = formatPreviewTokens($("wel-title").value);
   const desc = formatPreviewTokens($("wel-desc").value);
@@ -401,16 +415,16 @@ function updateWelcomePreview() {
   const showPfp = $("wel-show-pfp").checked;
 
   if (mode === "text") {
-    $("prev-content").textContent = [content, desc].filter(Boolean).join("\n");
+    $("prev-content").innerHTML = renderDiscordRichText([content, desc].filter(Boolean).join("\n"));
     $("prev-embed").classList.add("hidden");
     return;
   }
 
   $("prev-embed").classList.remove("hidden");
   $("prev-embed").style.borderLeftColor = color;
-  $("prev-content").textContent = mode === "embed" && !content.trim() ? "" : content;
+  $("prev-content").innerHTML = mode === "embed" && !content.trim() ? "" : renderDiscordRichText(content);
   $("prev-title").textContent = title;
-  $("prev-desc").textContent = desc;
+  $("prev-desc").innerHTML = renderDiscordRichText(desc);
   $("prev-footer").textContent = footer;
   $("prev-pfp").classList.toggle("hidden", !showPfp);
 

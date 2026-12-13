@@ -19,6 +19,7 @@ from .config import (
     get_guild_config,
     is_ignored_log_channel,
     push_activity_log,
+    resolve_effective_guild_config,
     resolve_text_channel,
     send_mod_log,
 )
@@ -84,7 +85,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
     @bot.event
     async def on_member_join(member: discord.Member):
         guild = member.guild
-        cfg = get_guild_config(guild.id)
+        cfg = resolve_effective_guild_config(guild)
         quarantined = await handle_join_raid_check(member)
 
         # Assign configured auto-role on join if set

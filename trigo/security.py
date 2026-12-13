@@ -8,7 +8,13 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from .config import is_staff_member
+from .config import (
+    DEFAULT_LOG_CHANNEL_NAMES,
+    get_guild_config,
+    is_staff_member,
+    resolve_text_channel,
+    send_mod_log,
+)
 
 # Anti-Nuke tracking: (guild_id, user_id) -> deque of timestamps
 DESTRUCTIVE_ACTIONS: dict[tuple[int, int], deque] = defaultdict(lambda: deque(maxlen=10))
@@ -33,13 +39,25 @@ def is_raid_mode_active(guild_id: int) -> bool:
 async def _send_security_alert(guild: discord.Guild, embed: discord.Embed, ping_owner: bool = True) -> None:
     content = f"🚨 <@{guild.owner_id}>" if ping_owner and guild.owner_id else None
     allowed = discord.AllowedMentions(everyone=False, roles=False, users=True)
-    for ch_name in ("logs", "staff-chat"):
-        ch = discord.utils.get(guild.text_channels, name=ch_name)
-        if ch:
-            try:
-                await ch.send(content=content, embed=embed, allowed_mentions=allowed)
-            except Exception as e:
-                print(f"[Security] Failed alert in #{ch_name}: {e}")
+    targets: list[discord.TextChannel] = []
+    seen_ids: set[int] = set()
+
+    primary_log = resolve_text_channel(guild, "log_channel_id", DEFAULT_LOG_CHANNEL_NAMES)
+    if primary_log:
+        targets.append(primary_log)
+        seen_ids.add(primary_log.id)
+
+    for fallback_name in ("staff-chat", "mod-chat"):
+        ch = discord.utils.find(lambda c: c.name.lower() == fallback_name, guild.text_channels)
+        if ch and ch.id not in seen_ids:
+            targets.append(ch)
+            seen_ids.add(ch.id)
+
+    for ch in targets:
+        try:
+            await ch.send(content=content, embed=embed, allowed_mentions=allowed)
+        except Exception as e:
+            print(f"[Security] Failed alert in #{ch.name}: {e}")
 
 
 async def record_destructive_audit_action(
@@ -51,6 +69,8 @@ async def record_destructive_audit_action(
 ) -> None:
     """Detect rapid channel/role deletions or mass bans/kicks and strip rogue staff roles."""
     if not guild or not guild.me or not guild.me.guild_permissions.view_audit_log:
+        return
+    if not get_guild_config(guild.id).get("antinuke_enabled", True):
         return
 
     await asyncio.sleep(0.7)
@@ -64,7 +84,7 @@ async def record_destructive_audit_action(
                 executor = entry.user
                 break
     except Exception as e:
-        print(f"[AntiNuke] Audit log lookup failed: {e}")
+        print(f"[AntiNuke] Audit log lookup failed in {guild.name}: {e}")
         return
 
     if not executor or executor.id in (guild.owner_id, bot.user.id if bot.user else 0):
@@ -124,6 +144,9 @@ async def record_destructive_audit_action(
 async def handle_join_raid_check(member: discord.Member) -> bool:
     """Detect join floods, enable temporary Raid Mode, and quarantine flood joins."""
     guild = member.guild
+    if not get_guild_config(guild.id).get("antiraid_enabled", True):
+        return False
+
     now = time.time()
     q = RECENT_JOINS[guild.id]
     q.append(now)
@@ -151,15 +174,12 @@ async def handle_join_raid_check(member: discord.Member) -> bool:
                 datetime.timedelta(minutes=15),
                 reason="Auto-Mod: Joined during active Anti-Raid Mode",
             )
-            log_ch = discord.utils.get(guild.text_channels, name="logs")
-            if log_ch:
-                embed = discord.Embed(
-                    title="🛡️ Raid Quarantine Applied",
-                    description=f"{member.mention} (`{member.id}`) timed out for 15m (joined during active Raid Mode).",
-                    color=discord.Color.orange(),
-                    timestamp=datetime.datetime.now(datetime.timezone.utc),
-                )
-                await log_ch.send(embed=embed)
+            await send_mod_log(
+                guild,
+                "🛡️ Raid Quarantine Applied",
+                f"{member.mention} (`{member.id}`) timed out for 15m (joined during active Raid Mode).",
+                discord.Color.orange(),
+            )
             return True
         except Exception as e:
             print(f"[AntiRaid] Failed quarantining {member.id}: {e}")
@@ -170,6 +190,7 @@ def register_security_commands(bot: commands.Bot) -> None:
     @bot.tree.command(name="lock", description="Lock a channel so regular members cannot send messages")
     @app_commands.describe(channel="Channel to lock (defaults to current)", reason="Reason for locking")
     @app_commands.checks.has_permissions(manage_channels=True)
+    @app_commands.guild_only()
     async def slash_lock(
         interaction: discord.Interaction,
         channel: discord.TextChannel | None = None,
@@ -184,20 +205,17 @@ def register_security_commands(bot: commands.Bot) -> None:
         overwrite.send_messages = False
         await target.set_permissions(interaction.guild.default_role, overwrite=overwrite, reason=f"{reason} ({interaction.user})")
         await interaction.response.send_message(f"🔒 Locked {target.mention} | Reason: `{reason}`")
-
-        log_ch = discord.utils.get(interaction.guild.text_channels, name="logs")
-        if log_ch:
-            embed = discord.Embed(
-                title="🔒 Channel Locked",
-                description=f"**Channel:** {target.mention}\n**Moderator:** {interaction.user.mention}\n**Reason:** {reason}",
-                color=discord.Color.red(),
-                timestamp=datetime.datetime.now(datetime.timezone.utc),
-            )
-            await log_ch.send(embed=embed)
+        await send_mod_log(
+            interaction.guild,
+            "🔒 Channel Locked",
+            f"**Channel:** {target.mention}\n**Moderator:** {interaction.user.mention}\n**Reason:** {reason}",
+            discord.Color.red(),
+        )
 
     @bot.tree.command(name="unlock", description="Unlock a locked channel")
     @app_commands.describe(channel="Channel to unlock (defaults to current)", reason="Reason for unlocking")
     @app_commands.checks.has_permissions(manage_channels=True)
+    @app_commands.guild_only()
     async def slash_unlock(
         interaction: discord.Interaction,
         channel: discord.TextChannel | None = None,
@@ -212,20 +230,17 @@ def register_security_commands(bot: commands.Bot) -> None:
         overwrite.send_messages = None
         await target.set_permissions(interaction.guild.default_role, overwrite=overwrite, reason=f"{reason} ({interaction.user})")
         await interaction.response.send_message(f"🔓 Unlocked {target.mention} | Reason: `{reason}`")
-
-        log_ch = discord.utils.get(interaction.guild.text_channels, name="logs")
-        if log_ch:
-            embed = discord.Embed(
-                title="🔓 Channel Unlocked",
-                description=f"**Channel:** {target.mention}\n**Moderator:** {interaction.user.mention}\n**Reason:** {reason}",
-                color=discord.Color.green(),
-                timestamp=datetime.datetime.now(datetime.timezone.utc),
-            )
-            await log_ch.send(embed=embed)
+        await send_mod_log(
+            interaction.guild,
+            "🔓 Channel Unlocked",
+            f"**Channel:** {target.mention}\n**Moderator:** {interaction.user.mention}\n**Reason:** {reason}",
+            discord.Color.green(),
+        )
 
     @bot.tree.command(name="slowmode", description="Set slowmode delay (in seconds) for a channel")
     @app_commands.describe(seconds="Delay in seconds (0 to disable, max 21600)", channel="Target channel")
     @app_commands.checks.has_permissions(manage_channels=True)
+    @app_commands.guild_only()
     async def slash_slowmode(
         interaction: discord.Interaction,
         seconds: int,
@@ -253,6 +268,7 @@ def register_security_commands(bot: commands.Bot) -> None:
             app_commands.Choice(name="status", value="status"),
         ]
     )
+    @app_commands.guild_only()
     async def slash_raidmode(interaction: discord.Interaction, mode: str):
         if not is_staff_member(interaction.user, include_manage_guild=True):
             await interaction.response.send_message("❌ Only staff can manage Raid Mode.", ephemeral=True)
@@ -272,12 +288,9 @@ def register_security_commands(bot: commands.Bot) -> None:
             await interaction.response.send_message(f"Anti-Raid Status: {status_txt}", ephemeral=True)
 
         if mode in ("on", "off"):
-            log_ch = discord.utils.get(interaction.guild.text_channels, name="logs")
-            if log_ch:
-                embed = discord.Embed(
-                    title=f"🛡️ Raid Mode Manually Set: {mode.upper()}",
-                    description=f"**Moderator:** {interaction.user.mention}",
-                    color=discord.Color.red() if mode == "on" else discord.Color.green(),
-                    timestamp=datetime.datetime.now(datetime.timezone.utc),
-                )
-                await log_ch.send(embed=embed)
+            await send_mod_log(
+                interaction.guild,
+                f"🛡️ Raid Mode Manually Set: {mode.upper()}",
+                f"**Moderator:** {interaction.user.mention}",
+                discord.Color.red() if mode == "on" else discord.Color.green(),
+            )

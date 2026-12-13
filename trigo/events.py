@@ -2,12 +2,21 @@
 
 import datetime
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 from .ai_chat import handle_ai_chat
-from .automation import handle_sticky_message
+from .automation import cleanup_sticky_channel, handle_sticky_message
 from .bump import handle_disboard_bump
-from .config import DISBOARD_BOT_ID, GUILD_ID, IGNORED_LOG_CHANNELS
+from .config import (
+    DEFAULT_CHAT_LOG_CHANNEL_NAMES,
+    DISBOARD_BOT_ID,
+    GUILD_ID,
+    get_guild_config,
+    is_ignored_log_channel,
+    resolve_text_channel,
+    send_mod_log,
+)
 from .moderation import handle_automod
 from .owner_shield import handle_owner_abuse_shield
 from .security import handle_join_raid_check, record_destructive_audit_action
@@ -15,89 +24,97 @@ from .temp_vc import TempVCControlView, cleanup_stale_temp_vcs, handle_temp_vc_v
 from .views import CloseTicketView, SpawnRoleView, TicketView
 
 
+async def _send_chat_log(guild: discord.Guild, embed: discord.Embed, label: str) -> None:
+    chat_log_ch = resolve_text_channel(guild, "chat_log_channel_id", DEFAULT_CHAT_LOG_CHANNEL_NAMES)
+    if not chat_log_ch:
+        return
+    try:
+        await chat_log_ch.send(embed=embed)
+    except Exception as e:
+        print(f"[ChatLog] Failed logging {label} in {guild.name}: {e}")
+
+
 def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> None:
+    @bot.tree.error
+    async def on_app_command_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+        original = getattr(error, "original", error)
+        if isinstance(error, app_commands.MissingPermissions):
+            msg = f"❌ You lack the required permissions: `{', '.join(error.missing_permissions)}`"
+        elif isinstance(error, app_commands.BotMissingPermissions):
+            msg = f"❌ I am missing required permissions: `{', '.join(error.missing_permissions)}`"
+        elif isinstance(error, app_commands.NoPrivateMessage):
+            msg = "❌ This command can only be used inside a server."
+        elif isinstance(original, discord.Forbidden):
+            msg = "❌ I don't have enough permissions/role hierarchy to perform that action."
+        else:
+            print(f"[CommandError] /{interaction.command.name if interaction.command else '?'}: {error}")
+            msg = "❌ Something went wrong while running that command."
+
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(msg, ephemeral=True)
+            else:
+                await interaction.response.send_message(msg, ephemeral=True)
+        except Exception:
+            pass
+
     @bot.event
     async def on_member_join(member: discord.Member):
         guild = member.guild
-        print(f"Member joined: {member} ({member.id})")
-
-        # Anti-Raid flood check & quarantine
+        cfg = get_guild_config(guild.id)
         quarantined = await handle_join_raid_check(member)
 
-        # Auto-assign Citizen role
-        role_member = discord.utils.get(guild.roles, name="Citizen")
-        if role_member:
-            try:
-                await member.add_roles(role_member, reason="Auto-role on join")
-            except Exception as e:
-                print(f"Error giving auto-role: {e}")
+        # Assign configured auto-role on join if set
+        welcome_role_id = cfg.get("welcome_role_id")
+        if welcome_role_id:
+            role_member = guild.get_role(int(welcome_role_id))
+            if role_member:
+                try:
+                    await member.add_roles(role_member, reason="Auto-role on join")
+                except Exception as e:
+                    print(f"[Join] Failed assigning welcome role in {guild.name}: {e}")
 
-        if not quarantined:
-            welcome_ch = (
-                discord.utils.get(guild.text_channels, name="spawn")
-                or discord.utils.get(guild.text_channels, name="welcome")
-            )
+        if not quarantined and cfg.get("welcome_enabled", True):
+            welcome_ch = resolve_text_channel(guild, "welcome_channel_id", ("welcome", "general"))
             if welcome_ch:
-                rules_ch = discord.utils.get(guild.text_channels, name="rules")
-                roles_ch = (
-                    discord.utils.get(guild.text_channels, name="self-roles")
-                    or discord.utils.get(guild.text_channels, name="spawns")
-                )
-                general_ch = discord.utils.get(guild.text_channels, name="general")
-
+                rules_ch = discord.utils.find(lambda c: c.name.lower() == "rules", guild.text_channels)
                 embed = discord.Embed(
                     title=f"👋 Welcome to {guild.name}, {member.display_name}!",
                     description=(
                         f"Hey {member.mention}, welcome to **{guild.name}**!\n"
-                        f"You are our **#{guild.member_count}** member! 🎉\n\n"
-                        f"**Get Started:**\n"
-                        f"• Read server rules in {rules_ch.mention if rules_ch else '#rules'}\n"
-                        f"• Select your game, platform & ping roles in {roles_ch.mention if roles_ch else '#self-roles'}\n"
-                        f"• Jump into {general_ch.mention if general_ch else '#general'} and say hello!\n\n"
-                        f"Enjoy your stay and have fun gaming!"
+                        f"You are member **#{guild.member_count}**.\n"
+                        + (f"\n• Check out {rules_ch.mention} to get started." if rules_ch else "")
                     ),
                     color=discord.Color.gold(),
                     timestamp=datetime.datetime.now(datetime.timezone.utc),
                 )
-                if member.avatar:
-                    embed.set_thumbnail(url=member.avatar.url)
+                if member.display_avatar:
+                    embed.set_thumbnail(url=member.display_avatar.url)
                 embed.set_footer(text=f"User ID: {member.id}")
-                await welcome_ch.send(content=f"Welcome {member.mention}!", embed=embed)
-
-            general_ch = discord.utils.get(guild.text_channels, name="general")
-            if general_ch and (not welcome_ch or general_ch.id != welcome_ch.id):
                 try:
-                    await general_ch.send(f"Ayy {member.mention}, welcome to Archons~ 👀 what games do you usually play?")
+                    await welcome_ch.send(content=f"Welcome {member.mention}!", embed=embed)
                 except Exception as e:
-                    print(f"Error sending casual welcome in #general: {e}")
+                    print(f"[Join] Failed sending welcome embed in {guild.name}: {e}")
 
-        log_ch = discord.utils.get(guild.text_channels, name="logs")
-        if log_ch:
-            embed_log = discord.Embed(
-                title="📥 Member Joined",
-                description=f"{member.mention} (`{member}`) joined. Server count: **{guild.member_count}**",
-                color=discord.Color.green(),
-                timestamp=datetime.datetime.now(datetime.timezone.utc),
-            )
-            if member.avatar:
-                embed_log.set_thumbnail(url=member.avatar.url)
-            await log_ch.send(embed=embed_log)
+        await send_mod_log(
+            guild,
+            "📥 Member Joined",
+            f"{member.mention} (`{member}`) joined. Server count: **{guild.member_count}**",
+            discord.Color.green(),
+        )
 
     @bot.event
     async def on_member_remove(member: discord.Member):
-        guild = member.guild
-        log_ch = discord.utils.get(guild.text_channels, name="logs")
-        if log_ch:
-            embed_log = discord.Embed(
-                title="📤 Member Left",
-                description=f"{member.mention} (`{member}`) left or was removed. Remaining: **{guild.member_count}**",
-                color=discord.Color.red(),
-                timestamp=datetime.datetime.now(datetime.timezone.utc),
-            )
-            await log_ch.send(embed=embed_log)
+        await send_mod_log(
+            member.guild,
+            "📤 Member Left",
+            f"{member.mention} (`{member}`) left or was removed. Remaining: **{member.guild.member_count}**",
+            discord.Color.red(),
+        )
 
     @bot.event
     async def on_guild_channel_delete(channel: discord.abc.GuildChannel):
+        cleanup_sticky_channel(channel.id)
         if getattr(channel, "guild", None):
             await record_destructive_audit_action(
                 bot, channel.guild, discord.AuditLogAction.channel_delete, channel.id, "Channel Delete"
@@ -127,13 +144,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
 
     @bot.event
     async def on_message_delete(message: discord.Message):
-        if not message.guild or message.author.bot:
-            return
-        if getattr(message.channel, "name", "") in IGNORED_LOG_CHANNELS:
-            return
-
-        chat_log_ch = discord.utils.get(message.guild.text_channels, name="chat-logs")
-        if not chat_log_ch:
+        if not message.guild or message.author.bot or is_ignored_log_channel(message.channel):
             return
 
         has_ping = bool(message.mentions or message.role_mentions or message.mention_everyone)
@@ -152,31 +163,20 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
             color=discord.Color.dark_red() if has_ping else discord.Color.red(),
             timestamp=datetime.datetime.now(datetime.timezone.utc),
         )
-
         if message.attachments:
             att_lines = [f"[{a.filename}]({a.url})" for a in message.attachments[:5]]
             embed.add_field(name="Attachments", value="\n".join(att_lines), inline=False)
-
         if message.author.display_avatar:
             embed.set_thumbnail(url=message.author.display_avatar.url)
         embed.set_footer(text=f"Message ID: {message.id}")
 
-        try:
-            await chat_log_ch.send(embed=embed)
-        except Exception as e:
-            print(f"Error logging deleted message to #chat-logs: {e}")
+        await _send_chat_log(message.guild, embed, "deleted message")
 
     @bot.event
     async def on_message_edit(before: discord.Message, after: discord.Message):
-        if not before.guild or before.author.bot:
-            return
-        if getattr(before.channel, "name", "") in IGNORED_LOG_CHANNELS:
+        if not before.guild or before.author.bot or is_ignored_log_channel(before.channel):
             return
         if (before.content or "") == (after.content or ""):
-            return
-
-        chat_log_ch = discord.utils.get(before.guild.text_channels, name="chat-logs")
-        if not chat_log_ch:
             return
 
         before_txt = (before.content or "").strip() or "*[Empty]*"
@@ -201,21 +201,14 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
             embed.set_thumbnail(url=before.author.display_avatar.url)
         embed.set_footer(text=f"Message ID: {before.id}")
 
-        try:
-            await chat_log_ch.send(embed=embed)
-        except Exception as e:
-            print(f"Error logging edited message to #chat-logs: {e}")
+        await _send_chat_log(before.guild, embed, "edited message")
 
     @bot.event
     async def on_bulk_message_delete(messages: list[discord.Message]):
         if not messages:
             return
         sample = messages[0]
-        if not sample.guild or getattr(sample.channel, "name", "") in IGNORED_LOG_CHANNELS:
-            return
-
-        chat_log_ch = discord.utils.get(sample.guild.text_channels, name="chat-logs")
-        if not chat_log_ch:
+        if not sample.guild or is_ignored_log_channel(sample.channel):
             return
 
         user_msgs = [m for m in messages if not m.author.bot]
@@ -237,10 +230,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
             color=discord.Color.orange(),
             timestamp=datetime.datetime.now(datetime.timezone.utc),
         )
-        try:
-            await chat_log_ch.send(embed=embed)
-        except Exception as e:
-            print(f"Error logging bulk delete to #chat-logs: {e}")
+        await _send_chat_log(sample.guild, embed, "bulk delete")
 
     @bot.event
     async def on_message(message: discord.Message):
@@ -266,7 +256,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
 
     @bot.event
     async def on_ready():
-        print(f"Trigo Core Bot online as: {bot.user} (ID: {bot.user.id})")
+        print(f"Trigo Core Bot online as: {bot.user} (ID: {bot.user.id}) across {len(bot.guilds)} server(s)")
         bot.add_view(SpawnRoleView())
         bot.add_view(TicketView())
         bot.add_view(CloseTicketView())
@@ -286,18 +276,18 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
             except Exception as e:
                 print(f"Error starting {loop_name} loop: {e}")
 
+        # Clear any legacy guild-scoped commands if GUILD_ID was previously set, then sync globally
         try:
             if GUILD_ID:
-                guild = discord.Object(id=GUILD_ID)
-                bot.tree.copy_global_to(guild=guild)
-                synced = await bot.tree.sync(guild=guild)
-                print(f"Synced {len(synced)} slash commands to guild {GUILD_ID}!")
-            else:
-                synced = await bot.tree.sync()
-                print(f"Synced {len(synced)} global slash commands!")
+                legacy_guild = discord.Object(id=GUILD_ID)
+                bot.tree.clear_commands(guild=legacy_guild)
+                await bot.tree.sync(guild=legacy_guild)
+            synced = await bot.tree.sync()
+            print(f"Synced {len(synced)} global slash commands!")
         except Exception as e:
             print(f"Error syncing slash commands: {e}")
 
-        activity = discord.Activity(type=discord.ActivityType.watching, name="Archons~ | /help")
+        guild_label = "1 server" if len(bot.guilds) == 1 else f"{len(bot.guilds)} servers"
+        activity = discord.Activity(type=discord.ActivityType.watching, name=f"{guild_label} | /help")
         await bot.change_presence(status=discord.Status.online, activity=activity)
-        print("Bot fully ready and listening for interactions & joins.")
+        print("Bot fully ready.")

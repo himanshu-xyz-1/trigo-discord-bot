@@ -7,7 +7,7 @@ import io
 import re
 import discord
 
-from .config import is_staff_member
+from .config import BRAND_COLOR, get_guild_config, is_staff_member, send_mod_log
 
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
@@ -20,9 +20,11 @@ class RoleButton(discord.ui.Button):
 
     async def callback(self, interaction: discord.Interaction):
         guild = interaction.guild
-        role = discord.utils.get(guild.roles, name=self.role_name)
+        if not guild:
+            return
+        role = discord.utils.find(lambda r: r.name.lower() == self.role_name.lower(), guild.roles)
         if not role:
-            await interaction.response.send_message(f"Role `{self.role_name}` not found!", ephemeral=True)
+            await interaction.response.send_message(f"Role `{self.role_name}` does not exist on this server.", ephemeral=True)
             return
 
         member = interaction.user
@@ -35,6 +37,8 @@ class RoleButton(discord.ui.Button):
 
 
 class SpawnRoleView(discord.ui.View):
+    """Persistent listener for pre-existing self-role button panels."""
+
     def __init__(self):
         super().__init__(timeout=None)
         buttons = [
@@ -92,16 +96,16 @@ def build_ticket_transcript_html(
         "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
         f"<title>Transcript - #{safe_chan}</title>"
         "<style>"
-        "body{background:#111216;color:#e4e6eb;font-family:Segoe UI,Arial,sans-serif;margin:0;padding:24px;}"
-        ".hdr{border-bottom:1px solid #2b2d35;padding-bottom:14px;margin-bottom:18px;}"
-        ".hdr h1{margin:0 0 6px 0;font-size:20px;color:#ff4757;}"
+        "body{background:#0A0A0C;color:#e4e6eb;font-family:Segoe UI,Arial,sans-serif;margin:0;padding:24px;}"
+        ".hdr{border-bottom:1px solid #1E1E22;padding-bottom:14px;margin-bottom:18px;}"
+        ".hdr h1{margin:0 0 6px 0;font-size:20px;color:#B4141E;}"
         ".hdr p{margin:0;color:#9aa0a6;font-size:13px;}"
-        ".msg{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #1d1f26;}"
-        ".av{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#2b2d35;flex-shrink:0;}"
+        ".msg{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #16161B;}"
+        ".av{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#1E1E22;flex-shrink:0;}"
         ".author{font-weight:600;color:#fff;margin-right:8px;}"
         ".ts{font-size:12px;color:#8b909a;}"
         ".body{margin-top:4px;line-height:1.45;word-break:break-word;}"
-        ".embed{background:#1a1c23;border-left:3px solid #e74c3c;padding:8px 10px;margin-top:6px;border-radius:4px;}"
+        ".embed{background:#111114;border-left:3px solid #B4141E;padding:8px 10px;margin-top:6px;border-radius:4px;}"
         ".att a{color:#4ea8de;text-decoration:none;font-size:13px;}"
         "</style></head><body>"
         f"<div class='hdr'><h1>{safe_guild} — #{safe_chan}</h1>"
@@ -135,16 +139,12 @@ class CloseTicketView(discord.ui.View):
             pass
 
         await interaction.followup.send(f"🙋 Ticket claimed by {interaction.user.mention} — they will assist you now.")
-
-        log_ch = discord.utils.get(interaction.guild.text_channels, name="logs")
-        if log_ch:
-            embed = discord.Embed(
-                title="🙋 Ticket Claimed",
-                description=f"Ticket {interaction.channel.mention} (`{interaction.channel.name}`) claimed by {interaction.user.mention}.",
-                color=discord.Color.green(),
-                timestamp=datetime.datetime.now(datetime.timezone.utc),
-            )
-            await log_ch.send(embed=embed)
+        await send_mod_log(
+            interaction.guild,
+            "🙋 Ticket Claimed",
+            f"Ticket {interaction.channel.mention} (`{interaction.channel.name}`) claimed by {interaction.user.mention}.",
+            discord.Color.green(),
+        )
 
     @discord.ui.button(label="Close Ticket", emoji="🔒", style=discord.ButtonStyle.danger, custom_id="btn_close_ticket")
     async def close_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -157,7 +157,7 @@ class CloseTicketView(discord.ui.View):
             async for msg in channel.history(limit=500, oldest_first=True):
                 history_msgs.append(msg)
         except Exception as e:
-            print(f"Error reading ticket history: {e}")
+            print(f"[Tickets] Error reading history: {e}")
 
         transcript_html = build_ticket_transcript_html(guild.name, channel.name, history_msgs)
         transcript_bytes = transcript_html.encode("utf-8")
@@ -169,22 +169,19 @@ class CloseTicketView(discord.ui.View):
         opener_id = int(opener_match.group(1)) if opener_match else None
         claimer_txt = f"<@{claim_match.group(1)}>" if claim_match else "Unclaimed"
 
-        log_ch = discord.utils.get(guild.text_channels, name="logs")
-        if log_ch:
-            embed = discord.Embed(
-                title="🔒 Ticket Closed & Transcript Saved",
-                description=(
-                    f"**Ticket:** `{channel.name}`\n"
-                    f"**Opened By:** {f'<@{opener_id}>' if opener_id else 'Unknown'}\n"
-                    f"**Claimed By:** {claimer_txt}\n"
-                    f"**Closed By:** {interaction.user.mention}\n"
-                    f"**Messages Logged:** `{len(history_msgs)}`"
-                ),
-                color=discord.Color.red(),
-                timestamp=datetime.datetime.now(datetime.timezone.utc),
-            )
-            log_file = discord.File(io.BytesIO(transcript_bytes), filename=filename)
-            await log_ch.send(embed=embed, file=log_file)
+        await send_mod_log(
+            guild,
+            "🔒 Ticket Closed & Transcript Saved",
+            (
+                f"**Ticket:** `{channel.name}`\n"
+                f"**Opened By:** {f'<@{opener_id}>' if opener_id else 'Unknown'}\n"
+                f"**Claimed By:** {claimer_txt}\n"
+                f"**Closed By:** {interaction.user.mention}\n"
+                f"**Messages Logged:** `{len(history_msgs)}`"
+            ),
+            discord.Color.red(),
+            file=discord.File(io.BytesIO(transcript_bytes), filename=filename),
+        )
 
         if opener_id:
             opener = guild.get_member(opener_id)
@@ -204,7 +201,7 @@ class CloseTicketView(discord.ui.View):
         try:
             await channel.delete(reason=f"Ticket closed by {interaction.user}")
         except Exception as e:
-            print(f"Error closing ticket: {e}")
+            print(f"[Tickets] Error closing ticket: {e}")
 
 
 class TicketView(discord.ui.View):
@@ -215,26 +212,39 @@ class TicketView(discord.ui.View):
     async def create_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
         guild = interaction.guild
         member = interaction.user
+        cfg = get_guild_config(guild.id)
 
-        cat_help = discord.utils.get(guild.categories, name="/07-help")
-        ch_name = f"ticket-{member.name.lower()[:12]}"
+        cat_help = None
+        if cfg.get("ticket_category_id"):
+            maybe_cat = guild.get_channel(int(cfg["ticket_category_id"]))
+            if isinstance(maybe_cat, discord.CategoryChannel):
+                cat_help = maybe_cat
+        if cat_help is None:
+            cat_help = discord.utils.find(
+                lambda c: any(word in c.name.lower() for word in ("ticket", "support", "help")),
+                guild.categories,
+            ) or getattr(interaction.channel, "category", None)
+
+        safe_slug = re.sub(r"[^a-z0-9_-]", "", member.name.lower())[:12] or str(member.id)[-6:]
+        ch_name = f"ticket-{safe_slug}"
 
         existing = discord.utils.get(guild.text_channels, name=ch_name)
         if existing:
             await interaction.response.send_message(f"⚠️ You already have an open ticket in <#{existing.id}>!", ephemeral=True)
             return
 
-        role_owner = discord.utils.get(guild.roles, name="Sovereign")
-        role_admin = discord.utils.get(guild.roles, name="Vanguard")
-        role_mod = discord.utils.get(guild.roles, name="Sentinel")
-
         overwrites = {
             guild.default_role: discord.PermissionOverwrite(view_channel=False),
             member: discord.PermissionOverwrite(view_channel=True, send_messages=True, attach_files=True, embed_links=True),
             guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_channels=True),
         }
-        for role in (role_owner, role_admin, role_mod):
-            if role:
+
+        staff_ids = {int(rid) for rid in cfg.get("staff_role_ids", [])}
+        for role in guild.roles:
+            if role.is_default() or role.managed:
+                continue
+            perms = role.permissions
+            if role.id in staff_ids or perms.administrator or perms.manage_channels or perms.manage_messages:
                 overwrites[role] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
 
         try:
@@ -252,22 +262,19 @@ class TicketView(discord.ui.View):
                     "Staff will assist you as soon as possible.\n\n"
                     "Click **Close Ticket** below once your inquiry has been resolved."
                 ),
-                color=discord.Color.blue(),
+                color=BRAND_COLOR,
             )
             await ticket_ch.send(content=f"{member.mention} | Staff Support", embed=embed, view=CloseTicketView())
             await interaction.response.send_message(f"✅ Ticket created! Go to <#{ticket_ch.id}>", ephemeral=True)
 
-            log_ch = discord.utils.get(guild.text_channels, name="logs")
-            if log_ch:
-                embed_log = discord.Embed(
-                    title="📩 Ticket Opened",
-                    description=f"{member.mention} opened ticket <#{ticket_ch.id}>.",
-                    color=discord.Color.green(),
-                    timestamp=datetime.datetime.now(datetime.timezone.utc),
-                )
-                await log_ch.send(embed=embed_log)
+            await send_mod_log(
+                guild,
+                "📩 Ticket Opened",
+                f"{member.mention} opened ticket <#{ticket_ch.id}>.",
+                discord.Color.green(),
+            )
         except Exception as e:
-            await interaction.response.send_message(f"Error creating ticket: {e}", ephemeral=True)
+            await interaction.response.send_message(f"❌ Error creating ticket: `{e}`", ephemeral=True)
 
 
 async def send_upload_post(
@@ -292,12 +299,13 @@ async def send_upload_post(
         await interaction.followup.send("❌ Link URL must start with `http://` or `https://`.", ephemeral=True)
         return
 
+    guild_name = interaction.guild.name if interaction.guild else "Trigo"
     embed = discord.Embed(
         title=clean_title[:256] if clean_title else None,
         description=clean_desc[:4096] if clean_desc else None,
-        color=discord.Color.from_rgb(180, 20, 30),
+        color=BRAND_COLOR,
     )
-    embed.set_footer(text="Archons~ • Resource Repository")
+    embed.set_footer(text=f"{guild_name} • Resource Post")
 
     discord_file = None
     if attachment is not None:
@@ -318,7 +326,7 @@ async def send_upload_post(
             )
         )
 
-    send_kwargs = {"embed": embed}
+    send_kwargs: dict = {"embed": embed}
     if discord_file is not None:
         send_kwargs["file"] = discord_file
     if view is not None:
@@ -351,7 +359,7 @@ class UploadEmbedModal(discord.ui.Modal, title="Upload Resource / Embed"):
             required=False,
             max_length=256,
             default=(pre_title or "")[:256] or None,
-            placeholder="e.g. Free Fire MAX — v7 or Setup Guide",
+            placeholder="e.g. Resource Name or Setup Guide",
         )
         self.embed_body = discord.ui.TextInput(
             label="Text / Steps (multi-line supported)",
@@ -374,7 +382,7 @@ class UploadEmbedModal(discord.ui.Modal, title="Upload Resource / Embed"):
             required=False,
             max_length=80,
             default=(pre_button_text or "")[:80] or None,
-            placeholder="e.g. Download Free Fire Max v7 (.xapk)",
+            placeholder="e.g. Open Link / Download",
         )
         self.add_item(self.embed_title)
         self.add_item(self.embed_body)

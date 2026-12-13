@@ -21,6 +21,10 @@ def create_bot() -> commands.Bot:
     bot = commands.Bot(command_prefix="!", intents=intents)
     bump_loop = create_bump_reminder_loop(bot)
     yt_loop = create_yt_watcher_loop(bot)
+    bot._bg_loops = {
+        "Bump Reminder": bump_loop,
+        "YouTube Watcher": yt_loop,
+    }
 
     register_mod_commands(bot)
     register_security_commands(bot)

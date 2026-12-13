@@ -1,4 +1,4 @@
-"""Groq-backed conversational AI chat for general channels with multi-model fallback."""
+"""Groq-backed conversational AI chat with per-guild config and multi-model fallback."""
 
 from collections import defaultdict, deque
 import re
@@ -7,16 +7,17 @@ import aiohttp
 import discord
 
 from .config import (
-    AI_CHAT_CHANNELS,
-    AI_SYSTEM_PROMPT,
     GROQ_API_KEY,
     GROQ_CHAT_URL,
     GROQ_MODELS,
     THINK_TAG_REGEX,
+    build_ai_system_prompt,
+    get_guild_config,
+    is_ignored_log_channel,
 )
 
 AI_CHANNEL_HISTORY: dict[int, deque] = defaultdict(lambda: deque(maxlen=8))
-AI_USER_COOLDOWN: dict[int, float] = {}
+AI_USER_COOLDOWN: dict[tuple[int, int], float] = {}
 AI_CHANNEL_COOLDOWN: dict[int, float] = {}
 
 
@@ -46,11 +47,12 @@ async def generate_ai_reply(
     prior_history: list[dict[str, str]],
     author_name: str,
     user_text: str,
+    system_prompt: str,
 ) -> str | None:
     if not GROQ_API_KEY:
         return None
 
-    messages = [{"role": "system", "content": AI_SYSTEM_PROMPT}]
+    messages = [{"role": "system", "content": system_prompt}]
     messages.extend(prior_history[-6:])
     messages.append({"role": "user", "content": f"{author_name}: {user_text[:500]}"})
 
@@ -91,9 +93,17 @@ async def generate_ai_reply(
 
 
 async def handle_ai_chat(bot: discord.Client, message: discord.Message) -> None:
-    if getattr(message.channel, "name", "").lower() not in AI_CHAT_CHANNELS:
+    if not message.guild or message.content.startswith("!"):
         return
-    if message.content.startswith("!"):
+    if is_ignored_log_channel(message.channel):
+        return
+
+    cfg = get_guild_config(message.guild.id)
+    if not cfg.get("ai_enabled", True):
+        return
+
+    allowed_channels = {int(cid) for cid in cfg.get("ai_channel_ids", [])}
+    if allowed_channels and message.channel.id not in allowed_channels:
         return
 
     clean_text = _extract_clean_prompt(bot, message)
@@ -109,22 +119,30 @@ async def handle_ai_chat(bot: discord.Client, message: discord.Message) -> None:
     display_text = clean_text or "Hey"
     hist.append({"role": "user", "content": f"{message.author.display_name}: {display_text[:220]}"})
 
-    # Trigger only on explicit @Trigo bot mention or reply to bot (avoids clashing with owner display name)
     if not (mentioned or is_reply):
         return
 
     now = time.time()
-    if now - AI_USER_COOLDOWN.get(message.author.id, 0.0) < 4.0:
+    user_key = (message.guild.id, message.author.id)
+    if now - AI_USER_COOLDOWN.get(user_key, 0.0) < 4.0:
         return
     if now - AI_CHANNEL_COOLDOWN.get(message.channel.id, 0.0) < 2.5:
         return
 
-    AI_USER_COOLDOWN[message.author.id] = now
+    AI_USER_COOLDOWN[user_key] = now
     AI_CHANNEL_COOLDOWN[message.channel.id] = now
+
+    bot_name = bot.user.display_name if bot.user else "Trigo"
+    system_prompt = build_ai_system_prompt(bot_name, message.guild.name, cfg.get("ai_custom_prompt", ""))
 
     try:
         async with message.channel.typing():
-            reply = await generate_ai_reply(prior_history, message.author.display_name, display_text)
+            reply = await generate_ai_reply(
+                prior_history,
+                message.author.display_name,
+                display_text,
+                system_prompt,
+            )
         if not reply:
             return
         hist.append({"role": "assistant", "content": reply[:250]})

@@ -1,34 +1,29 @@
 """Join-to-Create Temporary Voice Channels with Lock / Rename / Limit / Kick controls."""
 
-import json
-import os
 import discord
+from discord import app_commands
 from discord.ext import commands
 
-from .config import TEMP_VC_STATE_PATH, is_staff_member
+from .config import (
+    BRAND_COLOR,
+    TEMP_VC_STATE_PATH,
+    get_guild_config,
+    is_staff_member,
+    load_json_dict,
+    save_json_dict,
+    update_guild_config,
+)
 
 CREATE_VC_NAME = "➕ Create VC"
 
 
 def _load_temp_vcs() -> dict[str, int]:
-    if os.path.exists(TEMP_VC_STATE_PATH):
-        try:
-            with open(TEMP_VC_STATE_PATH, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    return {str(k): int(v) for k, v in data.items()}
-        except Exception:
-            pass
-    return {}
+    raw = load_json_dict(TEMP_VC_STATE_PATH)
+    return {str(k): int(v) for k, v in raw.items() if isinstance(v, (int, str)) and str(v).isdigit()}
 
 
 def _save_temp_vcs(data: dict[str, int]) -> None:
-    try:
-        os.makedirs(os.path.dirname(TEMP_VC_STATE_PATH), exist_ok=True)
-        with open(TEMP_VC_STATE_PATH, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-    except Exception as e:
-        print(f"[TempVC] Failed saving state: {e}")
+    save_json_dict(TEMP_VC_STATE_PATH, data)
 
 
 def _is_temp_vc_hub(channel: discord.VoiceChannel | None) -> bool:
@@ -36,8 +31,7 @@ def _is_temp_vc_hub(channel: discord.VoiceChannel | None) -> bool:
 
 
 def _can_manage_temp_vc(member: discord.Member, channel: discord.VoiceChannel) -> bool:
-    data = _load_temp_vcs()
-    owner_id = data.get(str(channel.id))
+    owner_id = _load_temp_vcs().get(str(channel.id))
     return bool((owner_id and member.id == owner_id) or is_staff_member(member))
 
 
@@ -72,6 +66,7 @@ class LimitTempVCModal(discord.ui.Modal, title="Set Voice User Limit"):
         except ValueError:
             await interaction.response.send_message("❌ Enter a valid number from `0` to `99`.", ephemeral=True)
             return
+
         await self.vc.edit(user_limit=limit, reason=f"Temp VC limit updated by {interaction.user}")
         label = "Unlimited" if limit == 0 else str(limit)
         await interaction.response.send_message(f"👥 Set VC user limit to **{label}**.", ephemeral=True)
@@ -194,7 +189,7 @@ async def handle_temp_vc_voice_update(
                     "Use the buttons below to manage your temporary voice channel.\n"
                     "This room deletes automatically when everyone leaves."
                 ),
-                color=discord.Color.from_rgb(180, 20, 30),
+                color=BRAND_COLOR,
             )
             await temp_vc.send(content=member.mention, embed=embed, view=TempVCControlView())
         except Exception as e:
@@ -219,9 +214,9 @@ async def cleanup_stale_temp_vcs(guild: discord.Guild) -> None:
     for vc_id_str in list(data.keys()):
         ch = guild.get_channel(int(vc_id_str))
         if ch is None:
-            data.pop(vc_id_str, None)
-            changed = True
-        elif isinstance(ch, discord.VoiceChannel) and len(ch.members) == 0:
+            # Only prune if channel doesn't belong to another guild on the bot
+            continue
+        if ch.guild.id == guild.id and isinstance(ch, discord.VoiceChannel) and len(ch.members) == 0:
             try:
                 await ch.delete(reason="Stale empty Temp VC cleanup on startup")
             except Exception:
@@ -233,22 +228,40 @@ async def cleanup_stale_temp_vcs(guild: discord.Guild) -> None:
 
 
 def register_temp_vc_commands(bot: commands.Bot) -> None:
-    @bot.tree.command(name="setup-tempvc", description="Create the Join-to-Create Temp VC hub channel inside /06-voice")
-    async def slash_setup_tempvc(interaction: discord.Interaction):
+    @bot.tree.command(name="setup-tempvc", description="Create a Join-to-Create Temp VC hub channel")
+    @app_commands.describe(category="Category to place the hub in (optional)")
+    @app_commands.guild_only()
+    async def slash_setup_tempvc(
+        interaction: discord.Interaction,
+        category: discord.CategoryChannel | None = None,
+    ):
         if not is_staff_member(interaction.user, include_manage_guild=True):
             await interaction.response.send_message("❌ Only staff can run `/setup-tempvc`.", ephemeral=True)
             return
 
         guild = interaction.guild
-        voice_cat = discord.utils.get(guild.categories, name="/06-voice")
         existing = next((vc for vc in guild.voice_channels if _is_temp_vc_hub(vc)), None)
         if existing:
             await interaction.response.send_message(f"ℹ️ Temp VC hub already exists: {existing.mention}", ephemeral=True)
             return
 
+        cfg = get_guild_config(guild.id)
+        target_cat = category
+        if target_cat is None and cfg.get("tempvc_category_id"):
+            maybe_cat = guild.get_channel(int(cfg["tempvc_category_id"]))
+            if isinstance(maybe_cat, discord.CategoryChannel):
+                target_cat = maybe_cat
+        if target_cat is None:
+            target_cat = getattr(interaction.channel, "category", None)
+        if target_cat is not None:
+            update_guild_config(guild.id, tempvc_category_id=target_cat.id)
+
         hub = await guild.create_voice_channel(
             name=CREATE_VC_NAME,
-            category=voice_cat,
+            category=target_cat,
             reason=f"Join-to-Create Temp VC setup by {interaction.user}",
         )
-        await interaction.response.send_message(f"✅ Created {hub.mention}! Joining it will auto-create personal VCs.", ephemeral=True)
+        await interaction.response.send_message(
+            f"✅ Created {hub.mention}! Joining it will auto-create personal temporary voice rooms.",
+            ephemeral=True,
+        )

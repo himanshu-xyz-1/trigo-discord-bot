@@ -123,6 +123,7 @@ def register_utility_commands(bot: commands.Bot) -> None:
                 "**Security & Moderation (Staff):**\n"
                 "• `/lock`, `/unlock`, `/slowmode`, `/raidmode` — Channel lockdown & raid controls\n"
                 "• `/clear`, `/kick`, `/ban`, `/timeout`, `/warn` — Moderation + `#logs` audit\n"
+                "• `/whitelist setup|add|remove|list` — Exempt roles from cross-channel spam timeouts\n"
                 "• **Anti-Nuke & Owner Shield:** Auto-strips rogue staff & filters owner-targeted abuse\n\n"
                 "**Publishing, Tickets & Automation (Staff):**\n"
                 "• `/upload` — Post embed + file + custom link button\n"

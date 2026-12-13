@@ -9,7 +9,17 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from .config import INVITE_REGEX, SCAM_SPAM_REGEX, ZERO_WIDTH_REGEX, is_staff_member
+from .config import (
+    DEFAULT_WHITELIST_ROLE_NAMES,
+    INVITE_REGEX,
+    SCAM_SPAM_REGEX,
+    ZERO_WIDTH_REGEX,
+    add_whitelist_role,
+    get_whitelist_role_ids,
+    is_staff_member,
+    is_whitelisted_member,
+    remove_whitelist_role,
+)
 
 RECENT_USER_MESSAGES: dict[int, deque] = defaultdict(lambda: deque(maxlen=15))
 RECENT_SCAM_HITS: dict[int, float] = {}
@@ -41,7 +51,7 @@ async def _purge_cached_messages(entries: list[tuple[float, int, str, discord.Me
 
 async def handle_automod(message: discord.Message) -> bool:
     """Run auto-moderation checks. Returns True if message was blocked/handled."""
-    if is_staff_member(message.author, include_manage_guild=True):
+    if is_staff_member(message.author, include_manage_guild=True) or is_whitelisted_member(message.author):
         return False
 
     norm_text = normalize_spam_text(message.content)
@@ -305,3 +315,167 @@ def register_mod_commands(bot: commands.Bot) -> None:
                 timestamp=datetime.datetime.now(datetime.timezone.utc),
             )
             await log_ch.send(embed=embed)
+
+    whitelist_group = app_commands.Group(
+        name="whitelist",
+        description="Manage roles exempt from cross-channel spam & auto-mod timeouts",
+        default_permissions=discord.Permissions(manage_guild=True),
+    )
+
+    async def _log_whitelist(
+        guild: discord.Guild, title: str, description: str, color: discord.Color
+    ) -> None:
+        log_ch = discord.utils.get(guild.text_channels, name="logs")
+        if log_ch:
+            embed = discord.Embed(
+                title=title,
+                description=description,
+                color=color,
+                timestamp=datetime.datetime.now(datetime.timezone.utc),
+            )
+            await log_ch.send(embed=embed)
+
+    @whitelist_group.command(name="setup", description="Create/register the Whitelisted role (no spam timeouts)")
+    @app_commands.describe(
+        name="Role name to create or register (default: Whitelisted)",
+        member="Optional member to assign the whitelist role to right away",
+    )
+    async def whitelist_setup(
+        interaction: discord.Interaction,
+        name: str = "Whitelisted",
+        member: discord.Member | None = None,
+    ):
+        if interaction.guild is None or not is_staff_member(interaction.user, include_manage_guild=True):
+            await interaction.response.send_message("❌ Only staff can manage the spam whitelist.", ephemeral=True)
+            return
+
+        role_name = name.strip() or "Whitelisted"
+        role = discord.utils.find(lambda r: r.name.lower() == role_name.lower(), interaction.guild.roles)
+        created = False
+        if role is None:
+            try:
+                role = await interaction.guild.create_role(
+                    name=role_name,
+                    reason=f"Spam whitelist role created by {interaction.user}",
+                )
+                created = True
+            except Exception as e:
+                await interaction.response.send_message(f"❌ Could not create role `{role_name}`: `{e}`", ephemeral=True)
+                return
+
+        add_whitelist_role(interaction.guild.id, role.id)
+        assigned_msg = ""
+        if member is not None and role not in member.roles:
+            try:
+                await member.add_roles(role, reason=f"Whitelisted by {interaction.user}")
+                assigned_msg = f" and assigned to {member.mention}"
+            except Exception as e:
+                assigned_msg = f" (failed assigning to {member.mention}: `{e}`)"
+
+        verb = "Created & whitelisted" if created else "Whitelisted"
+        await interaction.response.send_message(
+            f"✅ {verb} {role.mention}{assigned_msg}. Members with this role won't be timed out or purged for multi-channel spam.",
+            ephemeral=True,
+        )
+        await _log_whitelist(
+            interaction.guild,
+            "✅ Whitelist Role Configured",
+            f"**Role:** {role.mention} (`{role.id}`)\n**Moderator:** {interaction.user.mention}\n**Created:** {created}",
+            discord.Color.green(),
+        )
+
+    @whitelist_group.command(name="add", description="Whitelist an existing role from multi-channel spam & auto-mod")
+    @app_commands.describe(role="Role to whitelist", member="Optional member to also grant this role to")
+    async def whitelist_add(
+        interaction: discord.Interaction,
+        role: discord.Role,
+        member: discord.Member | None = None,
+    ):
+        if interaction.guild is None or not is_staff_member(interaction.user, include_manage_guild=True):
+            await interaction.response.send_message("❌ Only staff can manage the spam whitelist.", ephemeral=True)
+            return
+
+        added = add_whitelist_role(interaction.guild.id, role.id)
+        assigned_msg = ""
+        if member is not None and role not in member.roles:
+            try:
+                await member.add_roles(role, reason=f"Whitelisted by {interaction.user}")
+                assigned_msg = f" and assigned to {member.mention}"
+            except Exception as e:
+                assigned_msg = f" (failed assigning to {member.mention}: `{e}`)"
+
+        status = "Added" if added else "Already whitelisted"
+        await interaction.response.send_message(
+            f"✅ **{status}:** {role.mention}{assigned_msg}. Holders are exempt from spam timeouts/purges across channels.",
+            ephemeral=True,
+        )
+        if added:
+            await _log_whitelist(
+                interaction.guild,
+                "✅ Role Added to Whitelist",
+                f"**Role:** {role.mention} (`{role.id}`)\n**Moderator:** {interaction.user.mention}",
+                discord.Color.green(),
+            )
+
+    @whitelist_group.command(name="remove", description="Remove a role from the spam/auto-mod whitelist")
+    @app_commands.describe(role="Role to remove from whitelist")
+    async def whitelist_remove(interaction: discord.Interaction, role: discord.Role):
+        if interaction.guild is None or not is_staff_member(interaction.user, include_manage_guild=True):
+            await interaction.response.send_message("❌ Only staff can manage the spam whitelist.", ephemeral=True)
+            return
+
+        removed = remove_whitelist_role(interaction.guild.id, role.id)
+        default_names = {n.lower() for n in DEFAULT_WHITELIST_ROLE_NAMES}
+        is_default_named = role.name.lower() in default_names
+        note = (
+            "\nℹ️ Note: Roles named `Whitelisted` / `Spam Whitelist` also match the built-in default whitelist name — rename or delete the role to revoke bypass."
+            if is_default_named
+            else ""
+        )
+        if not removed and not is_default_named:
+            await interaction.response.send_message(f"ℹ️ {role.mention} is not in the saved whitelist.", ephemeral=True)
+            return
+
+        await interaction.response.send_message(f"🗑️ Removed {role.mention} from the saved whitelist.{note}", ephemeral=True)
+        if removed:
+            await _log_whitelist(
+                interaction.guild,
+                "🗑️ Role Removed from Whitelist",
+                f"**Role:** {role.mention} (`{role.id}`)\n**Moderator:** {interaction.user.mention}",
+                discord.Color.orange(),
+            )
+
+    @whitelist_group.command(name="list", description="List all roles exempt from cross-channel spam timeouts")
+    async def whitelist_list(interaction: discord.Interaction):
+        if interaction.guild is None or not is_staff_member(interaction.user, include_manage_guild=True):
+            await interaction.response.send_message("❌ Only staff can view the spam whitelist.", ephemeral=True)
+            return
+
+        saved_ids = get_whitelist_role_ids(interaction.guild.id)
+        default_names = {n.lower() for n in DEFAULT_WHITELIST_ROLE_NAMES}
+        lines: list[str] = []
+        seen_ids: set[int] = set()
+
+        for rid in saved_ids:
+            role = interaction.guild.get_role(rid)
+            if role:
+                lines.append(f"• {role.mention} (`{role.id}`) — saved")
+                seen_ids.add(rid)
+            else:
+                lines.append(f"• Deleted role (`{rid}`) — saved")
+
+        for role in interaction.guild.roles:
+            if role.id not in seen_ids and role.name.lower() in default_names:
+                lines.append(f"• {role.mention} (`{role.id}`) — built-in default name")
+
+        desc = "\n".join(lines) if lines else (
+            "No whitelisted roles configured yet.\nUse `/whitelist setup` to create `@Whitelisted` or `/whitelist add <role>`."
+        )
+        embed = discord.Embed(
+            title="🛡️ Spam / Auto-Mod Whitelist Roles",
+            description=desc,
+            color=discord.Color.blurple(),
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    bot.tree.add_command(whitelist_group)

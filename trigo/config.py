@@ -1,5 +1,6 @@
 """Configuration loader and shared constants for Trigo Core Bot."""
 
+import json
 import os
 import re
 import discord
@@ -47,8 +48,10 @@ BUMP_STATE_PATH = os.path.join(DATA_DIR, "bump_state.json")
 YT_STATE_PATH = os.path.join(DATA_DIR, "yt_state.json")
 STICKY_STATE_PATH = os.path.join(DATA_DIR, "sticky_messages.json")
 TEMP_VC_STATE_PATH = os.path.join(DATA_DIR, "temp_vcs.json")
+WHITELIST_STATE_PATH = os.path.join(DATA_DIR, "whitelist.json")
 
 STAFF_ROLE_NAMES = ("Sovereign", "Vanguard", "Sentinel")
+DEFAULT_WHITELIST_ROLE_NAMES = ("Whitelisted", "Spam Whitelist")
 IGNORED_LOG_CHANNELS = {"logs", "chat-logs"}
 
 # AI General Chat Configuration
@@ -103,3 +106,75 @@ def is_staff_member(member: discord.abc.User, include_manage_guild: bool = False
         if include_manage_guild and perms.manage_guild:
             return True
     return any(r.name in STAFF_ROLE_NAMES for r in roles)
+
+
+def _load_whitelist_data() -> dict[str, list[int]]:
+    """Load per-guild whitelisted role IDs from disk."""
+    if os.path.exists(WHITELIST_STATE_PATH):
+        try:
+            with open(WHITELIST_STATE_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return {
+                        str(k): [int(rid) for rid in v if isinstance(rid, (int, str)) and str(rid).isdigit()]
+                        for k, v in data.items()
+                        if isinstance(v, list)
+                    }
+        except Exception:
+            pass
+    return {}
+
+
+def _save_whitelist_data(data: dict[str, list[int]]) -> None:
+    """Persist per-guild whitelisted role IDs to disk."""
+    try:
+        os.makedirs(os.path.dirname(WHITELIST_STATE_PATH), exist_ok=True)
+        with open(WHITELIST_STATE_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    except Exception as e:
+        print(f"[Whitelist] Failed saving {WHITELIST_STATE_PATH}: {e}")
+
+
+def get_whitelist_role_ids(guild_id: int) -> list[int]:
+    """Return configured whitelist role IDs for a guild."""
+    return _load_whitelist_data().get(str(guild_id), [])
+
+
+def add_whitelist_role(guild_id: int, role_id: int) -> bool:
+    """Add a role ID to a guild's whitelist. Returns True if newly added."""
+    data = _load_whitelist_data()
+    key = str(guild_id)
+    role_ids = data.setdefault(key, [])
+    if role_id in role_ids:
+        return False
+    role_ids.append(role_id)
+    _save_whitelist_data(data)
+    return True
+
+
+def remove_whitelist_role(guild_id: int, role_id: int) -> bool:
+    """Remove a role ID from a guild's whitelist. Returns True if removed."""
+    data = _load_whitelist_data()
+    key = str(guild_id)
+    role_ids = data.get(key, [])
+    if role_id not in role_ids:
+        return False
+    data[key] = [rid for rid in role_ids if rid != role_id]
+    _save_whitelist_data(data)
+    return True
+
+
+def is_whitelisted_member(member: discord.abc.User) -> bool:
+    """Return True if a member holds a default or configured spam-whitelist role."""
+    roles = getattr(member, "roles", [])
+    if not roles:
+        return False
+    default_names = {name.lower() for name in DEFAULT_WHITELIST_ROLE_NAMES}
+    if any(getattr(r, "name", "").lower() in default_names for r in roles):
+        return True
+    guild = getattr(member, "guild", None)
+    if guild is not None:
+        allowed_ids = set(get_whitelist_role_ids(guild.id))
+        if any(r.id in allowed_ids for r in roles):
+            return True
+    return False

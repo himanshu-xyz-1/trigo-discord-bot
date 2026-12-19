@@ -26,7 +26,15 @@ from .config import (
 from .dashboard import start_dashboard_server
 from .moderation import handle_automod
 from .owner_shield import handle_owner_abuse_shield
-from .security import handle_join_raid_check, record_destructive_audit_action
+from .security import (
+    CREATE_THRESHOLD,
+    CREATE_WINDOW_SECS,
+    handle_bot_add_protection,
+    handle_join_raid_check,
+    handle_webhook_update,
+    record_destructive_audit_action,
+    snapshot_guild_structure,
+)
 from .temp_vc import TempVCControlView, cleanup_stale_temp_vcs, handle_temp_vc_voice_update
 from .views import CloseTicketView, SpawnRoleView, TicketView
 
@@ -85,6 +93,11 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
     @bot.event
     async def on_member_join(member: discord.Member):
         guild = member.guild
+        # Immediately block unauthorized bots before welcoming or assigning auto-roles
+        if member.bot:
+            blocked = await handle_bot_add_protection(bot, member)
+            if blocked:
+                return
         cfg = resolve_effective_guild_config(guild)
         quarantined = await handle_join_raid_check(member)
 
@@ -125,6 +138,9 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
     @bot.event
     async def on_member_remove(member: discord.Member):
         guild = member.guild
+        await record_destructive_audit_action(
+            bot, guild, discord.AuditLogAction.kick, member.id, "Member Kick"
+        )
         cfg = get_guild_config(guild.id)
         if cfg.get("goodbye_enabled", False):
             bye_ch = resolve_text_channel(guild, "goodbye_channel_id", ("welcome", "greetings", "spawn", "general"))
@@ -144,6 +160,19 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
         )
 
     @bot.event
+    async def on_guild_channel_create(channel: discord.abc.GuildChannel):
+        if getattr(channel, "guild", None):
+            await record_destructive_audit_action(
+                bot,
+                channel.guild,
+                discord.AuditLogAction.channel_create,
+                channel.id,
+                "Channel Create Spam",
+                window_secs=CREATE_WINDOW_SECS,
+                threshold=CREATE_THRESHOLD,
+            )
+
+    @bot.event
     async def on_guild_channel_delete(channel: discord.abc.GuildChannel):
         cleanup_sticky_channel(channel.id)
         if getattr(channel, "guild", None):
@@ -152,11 +181,28 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
             )
 
     @bot.event
+    async def on_guild_role_create(role: discord.Role):
+        if getattr(role, "guild", None):
+            await record_destructive_audit_action(
+                bot,
+                role.guild,
+                discord.AuditLogAction.role_create,
+                role.id,
+                "Role Create Spam",
+                window_secs=CREATE_WINDOW_SECS,
+                threshold=CREATE_THRESHOLD,
+            )
+
+    @bot.event
     async def on_guild_role_delete(role: discord.Role):
         if getattr(role, "guild", None):
             await record_destructive_audit_action(
                 bot, role.guild, discord.AuditLogAction.role_delete, role.id, "Role Delete"
             )
+
+    @bot.event
+    async def on_webhooks_update(channel: discord.abc.GuildChannel):
+        await handle_webhook_update(bot, channel)
 
     @bot.event
     async def on_member_ban(guild: discord.Guild, user: discord.User):
@@ -302,6 +348,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
         for g in bot.guilds:
             await cleanup_stale_temp_vcs(g)
             await _ensure_brand_nickname(g)
+            snapshot_guild_structure(g)
 
         for loop_name, loop_obj in (
             ("Disboard Bump Reminder", bump_reminder_loop),

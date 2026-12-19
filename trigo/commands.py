@@ -445,7 +445,7 @@ def register_utility_commands(bot: commands.Bot) -> None:
                 "• `/sticky set|off|list` — Auto-moving bottom sticky messages\n"
                 "• `/setup-tempvc` — Join-to-Create Temp VC hub (`➕ Create VC`)\n\n"
                 "**Community & AI:**\n"
-                "• `/status`, `/nextbump` — Live diagnostics & Disboard bump timer\n"
+                "• `/status`, `/serverinfo`, `/nextbump` — Live diagnostics, server card & Disboard bump timer\n"
                 "• **AI Chat:** Mention the bot or reply to its messages"
             ),
             color=BRAND_COLOR,

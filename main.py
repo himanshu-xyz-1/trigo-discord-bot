@@ -10,6 +10,7 @@ from trigo.config import DISCORD_TOKEN
 from trigo.events import register_events
 from trigo.moderation import register_mod_commands
 from trigo.security import register_security_commands
+from trigo.serverinfo import register_serverinfo_command
 from trigo.temp_vc import register_temp_vc_commands
 
 
@@ -30,6 +31,7 @@ def create_bot() -> commands.Bot:
     register_security_commands(bot)
     register_automation_commands(bot)
     register_temp_vc_commands(bot)
+    register_serverinfo_command(bot)
     register_utility_commands(bot)
     register_events(bot, bump_loop, yt_loop)
     return bot

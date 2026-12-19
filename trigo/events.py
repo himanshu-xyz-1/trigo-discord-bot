@@ -13,6 +13,7 @@ from .config import (
     DISBOARD_BOT_ID,
     GUILD_ID,
     apply_bot_presence,
+    build_welcome_dm_embed,
     build_welcome_payload,
     format_member_template,
     get_bot_settings,
@@ -121,12 +122,11 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
                     print(f"[Join] Failed sending welcome in {guild.name}: {e}")
 
         if not quarantined and cfg.get("welcome_dm_enabled", False):
-            dm_txt = format_member_template(cfg.get("welcome_dm_message", ""), member, guild).strip()
-            if dm_txt:
-                try:
-                    await member.send(dm_txt[:2000])
-                except Exception:
-                    pass
+            dm_embed = build_welcome_dm_embed(guild, member, cfg)
+            try:
+                await member.send(embed=dm_embed)
+            except Exception:
+                pass
 
         await send_mod_log(
             guild,

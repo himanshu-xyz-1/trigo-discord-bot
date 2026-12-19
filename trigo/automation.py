@@ -292,6 +292,8 @@ def register_automation_commands(bot: commands.Bot) -> None:
             gcfg = get_guild_config(guild.id)
             cid = state.get("yt_channel_id") or "Not configured"
             vid = state.get("last_video_id") or "None"
+            if vid == "__NONE__":
+                vid = "None (waiting for first upload)"
             target_ch = resolve_text_channel(guild, "yt_post_channel_id", ("yt-uploads", "uploads"))
             role_txt = f"<@&{gcfg['yt_ping_role_id']}>" if gcfg.get("yt_ping_role_id") else "None"
             await interaction.response.send_message(
@@ -331,7 +333,7 @@ def register_automation_commands(bot: commands.Bot) -> None:
             guild.id,
             {
                 "yt_channel_id": resolved,
-                "last_video_id": latest["video_id"] if latest else "",
+                "last_video_id": latest["video_id"] if latest else "__NONE__",
             },
         )
         target_ch = post_channel or resolve_text_channel(guild, "yt_post_channel_id", ("yt-uploads", "uploads"))

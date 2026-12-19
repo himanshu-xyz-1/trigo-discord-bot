@@ -112,7 +112,14 @@ DEFAULT_GUILD_CONFIG: dict = {
     "welcome_image_url": "",
     "welcome_footer": "User ID: {user_id}",
     "welcome_dm_enabled": False,
-    "welcome_dm_message": "Welcome to **{server}**, {username}! Have a great time.",
+    "welcome_dm_message": (
+        "Hey **{username}**, glad you joined **{server}** — you're member **#{member_count}**!\n\n"
+        "• Read through {rules_ch} so everyone keeps things chill.\n"
+        "• Grab your game, platform, and ping roles in {roles_ch}.\n"
+        "• Hop into {chat_ch} to say hi, drop clips, or find a squad.\n"
+        "• Need help or have an issue? Open a ticket anytime in {ticket_ch}.\n\n"
+        "Have a great time and enjoy your stay!"
+    ),
     "goodbye_enabled": False,
     "goodbye_channel_id": None,
     "goodbye_message": "👋 **{username}** left **{server}**.",
@@ -196,6 +203,48 @@ def build_welcome_payload(
     if mode == "embed" and not str(content_raw or "").strip():
         content = None
     return content, embed
+
+
+_LEGACY_SHORT_WELCOME_DM = "Welcome to **{server}**, {username}! Have a great time."
+
+
+def build_welcome_dm_embed(
+    guild: discord.Guild,
+    member: discord.abc.User,
+    cfg: dict,
+) -> discord.Embed:
+    """Build a polished multi-line welcome DM embed with clickable channel links."""
+    raw = str(cfg.get("welcome_dm_message", "") or "").strip()
+    if not raw or raw == _LEGACY_SHORT_WELCOME_DM:
+        raw = DEFAULT_GUILD_CONFIG["welcome_dm_message"]
+
+    def _ch_ref(candidates: tuple[str, ...], fallback: str) -> str:
+        ch = discord.utils.find(lambda c: c.name.lower() in candidates, guild.text_channels)
+        return ch.mention if ch else f"**{fallback}**"
+
+    body = format_member_template(raw, member, guild)
+    body = (
+        body.replace("{rules_ch}", _ch_ref(("rules", "rule"), "#rules"))
+        .replace("{roles_ch}", _ch_ref(("self-roles", "roles", "get-roles"), "#self-roles"))
+        .replace("{chat_ch}", _ch_ref(("general", "chat", "hangout"), "#general"))
+        .replace("{ticket_ch}", _ch_ref(("open-ticket", "tickets", "support", "help"), "#open-ticket"))
+    )
+
+    embed = discord.Embed(
+        title=f"Welcome to {guild.name}!",
+        description=body[:4000],
+        color=_parse_hex_color(cfg.get("welcome_color")),
+        timestamp=datetime.datetime.now(datetime.timezone.utc),
+    )
+    if guild.icon:
+        embed.set_thumbnail(url=guild.icon.url)
+        embed.set_footer(
+            text=f"{guild.name} • Member #{guild.member_count or 0}",
+            icon_url=guild.icon.url,
+        )
+    else:
+        embed.set_footer(text=f"{guild.name} • Member #{guild.member_count or 0}")
+    return embed
 
 
 def load_json_dict(path: str, default: dict | None = None) -> dict:

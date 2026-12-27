@@ -25,6 +25,7 @@ from .config import (
     send_mod_log,
 )
 from .dashboard import start_dashboard_server
+from .levels import handle_level_message
 from .moderation import handle_automod
 from .owner_shield import handle_owner_abuse_shield
 from .security import (
@@ -330,6 +331,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop, stat
             return
 
         await handle_sticky_message(bot, message)
+        await handle_level_message(message)
         await handle_ai_chat(bot, message)
         await bot.process_commands(message)
 

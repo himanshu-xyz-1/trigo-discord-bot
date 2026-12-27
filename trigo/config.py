@@ -68,6 +68,7 @@ YT_STATE_PATH = os.path.join(DATA_DIR, "yt_state.json")
 STICKY_STATE_PATH = os.path.join(DATA_DIR, "sticky_messages.json")
 TEMP_VC_STATE_PATH = os.path.join(DATA_DIR, "temp_vcs.json")
 WHITELIST_STATE_PATH = os.path.join(DATA_DIR, "whitelist.json")
+LEVELS_STATE_PATH = os.path.join(DATA_DIR, "levels.json")
 
 DEFAULT_WHITELIST_ROLE_NAMES = ("Whitelisted", "Spam Whitelist")
 DEFAULT_LOG_CHANNEL_NAMES = ("logs", "mod-logs")
@@ -127,6 +128,8 @@ DEFAULT_GUILD_CONFIG: dict = {
     "ticket_category_id": None,
     "tempvc_category_id": None,
     "status_vc_id": None,
+    "levels_enabled": True,
+    "level_channel_id": None,
     "yt_post_channel_id": None,
     "yt_ping_role_id": None,
     "ai_enabled": True,

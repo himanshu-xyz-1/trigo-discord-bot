@@ -8,6 +8,7 @@ from trigo.bump import create_bump_reminder_loop
 from trigo.commands import register_utility_commands
 from trigo.config import DISCORD_TOKEN
 from trigo.events import register_events
+from trigo.levels import register_level_commands
 from trigo.moderation import register_mod_commands
 from trigo.security import register_security_commands
 from trigo.serverinfo import register_serverinfo_command
@@ -35,6 +36,7 @@ def create_bot() -> commands.Bot:
     register_automation_commands(bot)
     register_temp_vc_commands(bot)
     register_serverinfo_command(bot)
+    register_level_commands(bot)
     register_utility_commands(bot)
     register_events(bot, bump_loop, yt_loop, status_vc_loop)
     return bot

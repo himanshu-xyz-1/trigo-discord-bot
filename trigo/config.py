@@ -126,6 +126,7 @@ DEFAULT_GUILD_CONFIG: dict = {
     "staff_role_ids": [],
     "ticket_category_id": None,
     "tempvc_category_id": None,
+    "status_vc_id": None,
     "yt_post_channel_id": None,
     "yt_ping_role_id": None,
     "ai_enabled": True,

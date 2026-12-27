@@ -36,6 +36,7 @@ from .security import (
     record_destructive_audit_action,
     snapshot_guild_structure,
 )
+from .status_vc import ensure_status_vc_presence, handle_status_vc_voice_update
 from .temp_vc import TempVCControlView, cleanup_stale_temp_vcs, handle_temp_vc_voice_update
 from .views import CloseTicketView, SpawnRoleView, TicketView
 
@@ -63,7 +64,7 @@ async def _ensure_brand_nickname(guild: discord.Guild) -> None:
         pass
 
 
-def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> None:
+def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop, status_vc_loop=None) -> None:
     @bot.event
     async def on_guild_join(guild: discord.Guild):
         await _ensure_brand_nickname(guild)
@@ -216,6 +217,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
         before: discord.VoiceState,
         after: discord.VoiceState,
     ):
+        await handle_status_vc_voice_update(bot, member, before, after)
         if not member.bot:
             await handle_temp_vc_voice_update(member, before, after)
 
@@ -348,12 +350,17 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop) -> N
         for g in bot.guilds:
             await cleanup_stale_temp_vcs(g)
             await _ensure_brand_nickname(g)
+            await ensure_status_vc_presence(bot, g)
             snapshot_guild_structure(g)
 
-        for loop_name, loop_obj in (
+        loops_to_start = [
             ("Disboard Bump Reminder", bump_reminder_loop),
             ("YouTube Upload Watcher", yt_watcher_loop),
-        ):
+        ]
+        if status_vc_loop is not None:
+            loops_to_start.append(("Status VC Watcher", status_vc_loop))
+
+        for loop_name, loop_obj in loops_to_start:
             try:
                 if not loop_obj.is_running():
                     loop_obj.start()

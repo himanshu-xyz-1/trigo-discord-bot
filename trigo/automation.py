@@ -158,16 +158,19 @@ async def _post_youtube_upload(guild: discord.Guild, video: dict) -> None:
     embed = discord.Embed(
         title=f"📺 {video['title'][:250]}",
         url=video["url"],
-        description=f"**{video['author']}** just dropped a new video!\n\n👉 [Watch on YouTube]({video['url']})",
+        description=(
+            f"**Trigo** just uploaded a new video!\n\n"
+            f"👉 [Click here to watch on YouTube]({video['url']})"
+        ),
         color=discord.Color.from_rgb(255, 0, 0),
         timestamp=datetime.datetime.now(datetime.timezone.utc),
     )
     embed.set_image(url=f"https://i.ytimg.com/vi/{video['video_id']}/hqdefault.jpg")
     embed.set_footer(text=f"{guild.name} • YouTube Auto-Alerts")
     await yt_ch.send(
-        content=f"🔴 {ping_txt}New upload is live!",
+        content=f"||@everyone @here||\n{ping_txt}🔴 **Trigo uploaded a new video — click to check out!**",
         embed=embed,
-        allowed_mentions=discord.AllowedMentions(roles=True, everyone=False),
+        allowed_mentions=discord.AllowedMentions(roles=True, everyone=True),
     )
 
 

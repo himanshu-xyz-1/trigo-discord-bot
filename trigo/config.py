@@ -104,6 +104,7 @@ DEFAULT_GUILD_CONFIG: dict = {
     "welcome_channel_id": None,
     "welcome_enabled": True,
     "welcome_role_id": None,
+    "nick_prefix": "",
     "welcome_mode": "embed",
     "welcome_content": "Welcome {user}!",
     "welcome_title": "👋 Welcome to {server}, {username}!",
@@ -503,6 +504,10 @@ def resolve_effective_guild_config(guild: discord.Guild) -> dict:
             cfg["bump_notify_user_id"] = BUMP_NOTIFY_USER_ID
         elif guild.owner_id:
             cfg["bump_notify_user_id"] = guild.owner_id
+
+    # Default clan nickname prefix for Archons~ unless explicitly overridden in config
+    if "nick_prefix" not in stored and guild.id == 1571489915177275423:
+        cfg["nick_prefix"] = "ARCN "
 
     return cfg
 

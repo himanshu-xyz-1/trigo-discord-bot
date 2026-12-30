@@ -65,6 +65,24 @@ async def _ensure_brand_nickname(guild: discord.Guild) -> None:
         pass
 
 
+async def _apply_nick_prefix(member: discord.Member, cfg: dict) -> None:
+    """Auto-prepend configured server nickname prefix (e.g. 'ARCN ') on join."""
+    prefix = str(cfg.get("nick_prefix") or "")
+    if not prefix or member.bot or member.id == member.guild.owner_id:
+        return
+    me = member.guild.me
+    if not me or not me.guild_permissions.manage_nicknames or member.top_role >= me.top_role:
+        return
+    current = (member.nick or member.global_name or member.name).strip()
+    if not current or current.lower().startswith(prefix.strip().lower()):
+        return
+    new_nick = f"{prefix}{current}"[:32].rstrip()
+    try:
+        await member.edit(nick=new_nick, reason="Auto nickname prefix on join")
+    except Exception as e:
+        print(f"[Join] Failed applying nick prefix for {member} in {member.guild.name}: {e}")
+
+
 def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop, status_vc_loop=None) -> None:
     @bot.event
     async def on_guild_join(guild: discord.Guild):
@@ -103,6 +121,7 @@ def register_events(bot: commands.Bot, bump_reminder_loop, yt_watcher_loop, stat
                 return
         cfg = resolve_effective_guild_config(guild)
         quarantined = await handle_join_raid_check(member)
+        await _apply_nick_prefix(member, cfg)
 
         # Assign configured auto-role on join if set
         welcome_role_id = cfg.get("welcome_role_id")
